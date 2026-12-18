@@ -3,7 +3,7 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const {loadManifests,transform}=require('./reference-patcher.cjs');
 const originals=process.env.WE_ORIGINALS||path.resolve(__dirname,'../upload');
-const manifest=loadManifests().find(m=>m.kind==='text');
+const manifest=loadManifests(process.env.WE_TEST_CATALOG).find(m=>m.kind==='text');
 const script=transform(fs.readFileSync(path.join(originals,'scripts.js')),manifest,'apply').toString('utf8');
 
 function browser(settings={},options={}) {

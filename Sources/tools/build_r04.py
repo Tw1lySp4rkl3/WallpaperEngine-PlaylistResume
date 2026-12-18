@@ -364,8 +364,6 @@ return V.callbackWallpaperSelected(entry.wallpaper)};'''.replace('\n','')
             'resumeSelection?applyResumePlaylistEntry(e,resumeSelection):"installed"===(V.currentSelection=e).status&&l(e)')
     replace('ng-click="callbackWallpaperSelected(entry.wallpaper)"',
             'ng-click="callbackPlaylistEntrySelected(entry,$index)"')
-    replace('Wallpaper 1 bleibt in der Rotation.</small>',
-            'Wallpaper 1 bleibt in der Rotation. Ein Klick im Playlist-Streifen setzt die gemerkte Position.</small>')
     data=s.encode('utf-8');(OUT/'scripts.js').write_bytes(data)
     manifest['revision']='R04';manifest['patched_size']=len(data)
     manifest['patched_sha256']=hashlib.sha256(data).hexdigest()

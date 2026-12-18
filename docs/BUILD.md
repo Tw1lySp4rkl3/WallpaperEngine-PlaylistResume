@@ -13,7 +13,55 @@ the exact original Wallpaper Engine files; these are not distributed here.
 
 These are development dependencies. End users only need the supplied installer.
 
-## Build the installer
+## Startup preview on this branch
+
+The branch labels the local preview **1.1.0-test**. It uses the supported
+**2.8.42** originals for development. The patch builder still rejects files
+with other hashes. Keep the two build directories separate from the published
+catalogue and the input directory.
+
+From `Sources` with the original 2.8.42 files in one directory, run the following.
+
+```bash
+export PIRS_ZIG=/path/to/zig
+export WE_ORIGINALS=/path/to/2.8.42/originals
+export WE_BUILD_OUTPUT="$PWD/build-runtime"
+export WE_INSTALLER_BUILD="$PWD/build-installer"
+export WE_TEST_CATALOG="$WE_BUILD_OUTPUT"
+python3 tools/build_runtime.py
+python3 tools/build_installer.py --preview "$WE_TEST_CATALOG"
+node --test tests/*.test.cjs
+python3 tests/test_startup_native.py
+python3 tests/test_r04_native.py
+python3 tests/test_r04_windows_dll.py
+python3 tests/test_installer_core.py
+python3 tests/test_engine_update.py
+python3 tests/test_installer_gui.py
+```
+
+This creates `build-installer/PlaylistResumeSetup-test.exe`. The two test
+catalogues are isolated under `build-runtime`. The builder archives v1.0.1
+there so the test installer can recognize an existing installation. The setup
+at the repository root and the files under `Sources/patches` stay unchanged.
+
+### Checking the reported update
+
+`python3 tools/engine_probe.py /path/to/wallpaper_engine` compares the two
+executables and UI script against the reported 2.9.0.50 fingerprints by length
+and SHA-256. It also accepts a folder with all three files side by side.
+A match identifies only the reported build. It grants no write access.
+The installer reads the diagnostic data compiled from `patches/observed.json`.
+Refresh the header after changing those observations with
+`python3 tools/engine_probe.py --header`.
+
+To support a new engine build, validate the actual binaries, selector data
+layout, settings parser, UI template and program flow against that build.
+Update the pinned recipes, rerun the tests and verify on Windows before release.
+Keep all manufacturer files private.
+
+## Build with the published v1.0.1 catalogue
+
+Unset `WE_TEST_CATALOG` when testing a build from the published catalogue.
 
 From `Sources` under Linux/WSL:
 
@@ -28,22 +76,12 @@ The result is `../PlaylistResumeSetup.exe`. The build first reads
 and embeds all required data. The executable does not read the source JSON files
 at installation time. The generated C file is also included for inspection.
 
-## Rebuild the runtime
+## Runtime build outputs
 
-Provide original `wallpaper32.exe`, `wallpaper64.exe` and `scripts.js` in a separate
-directory. The builders enforce their pinned SHA-256 hashes.
-
-```bash
-export WE_ORIGINALS=/path/to/original/files
-export WE_BUILD_OUTPUT="$PWD/build-runtime"
-python3 tools/build_runtime.py
-```
-
-The build produces both patched EXEs, the patched UI script, both runtime DLLs,
-individual intermediate manifests and the combined `patches.json`. After reviewing
-the output, copy the combined catalogue to `Sources/patches/patches.json` and rebuild
-the installer. Never include the original or patched manufacturer EXEs/UI bundles
-in a source distribution.
+The preview build produces both patched EXEs, the patched UI script, both
+runtime DLLs, individual intermediate manifests and combined catalogues.
+Never include the original or patched manufacturer EXEs or UI bundle in a
+source distribution.
 
 The runtime builder uses two implementation modules: `build_r02.py` supplies the
 native selector/UI foundation and `build_r04.py` adds persistent checkpoints and

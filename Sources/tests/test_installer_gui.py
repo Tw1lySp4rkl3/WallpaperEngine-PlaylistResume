@@ -11,7 +11,9 @@ from unicorn.x86_const import UC_X86_REG_ESP,UC_X86_REG_EIP,UC_X86_REG_EAX
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
 from patch_catalog import load_catalog
-VERSION=load_catalog()['current']['version']
+PREVIEW=os.environ.get('WE_TEST_CATALOG')
+CURRENT=(load_catalog(PREVIEW) if PREVIEW else load_catalog())['current']
+VERSION=CURRENT['version']
 OUT=Path(os.environ.get('WE_INSTALLER_BUILD',ROOT/'build'))
 INPUT=Path(os.environ.get('WE_ORIGINALS',ROOT/'upload'))
 COUNTS={
@@ -37,7 +39,7 @@ def canonical(path):
 
 class Gui:
     def __init__(self,files=None,steam='C:\\Program Files (x86)\\Steam',dpi=96,message_error=False,language_id=0x0407,events=None,thread_mode=None):
-        p=pefile.PE(str(ROOT.parent/'PlaylistResumeSetup.exe'));self.p=p;self.base=p.OPTIONAL_HEADER.ImageBase
+        p=pefile.PE(str(OUT/'PlaylistResumeSetup-test.exe' if PREVIEW else ROOT.parent/'PlaylistResumeSetup.exe'));self.p=p;self.base=p.OPTIONAL_HEADER.ImageBase
         self.u=Uc(UC_ARCH_X86,UC_MODE_32);self.u.mem_map(self.base,(p.OPTIONAL_HEADER.SizeOfImage+4095)&~4095)
         self.u.mem_write(self.base,p.get_memory_mapped_image());self.u.mem_map(STACK,0x200000);self.u.mem_map(HEAP,0x8000000);self.u.mem_map(API,0x10000)
         self.u.reg_write(UC_X86_REG_ESP,STACK+0x1f0000);self.next=HEAP;self.allocations={};self.last_error=0
@@ -238,7 +240,7 @@ def main():
     results.append({'case':'GetMessage error exits safely','passed':True})
     # Real pinned files go through the actual Windows read adapter, C SHA-256
     # and C status engine. No version/status or digest substitutes are used.
-    manifests=load_catalog()['current']['files']
+    manifests=CURRENT['files']
     root='C:\\Program Files (x86)\\Steam\\steamapps\\common\\wallpaper_engine'
     files={}
     for m in manifests:
@@ -258,7 +260,7 @@ def main():
         files[root+'\\'+m['filename'].replace('/','\\')]=data
     fingerprint=hashlib.sha256(''.join(m['patched_sha256'] for m in manifests).encode()).hexdigest()
     for receipt,label in [(False,'Unvollständige Installation – Reparatur möglich'),(True,f'Installiert – v{VERSION}')]:
-        if receipt:files[root+'\\bin\\playlist-resume-install.json']=json.dumps({'project':'PlaylistResume','version':VERSION,'engine':'2.8.42','payload':fingerprint},separators=(',',':')).encode()+b'\r\n'
+        if receipt:files[root+'\\bin\\playlist-resume-install.json']=json.dumps({'project':'PlaylistResume','version':VERSION,'engine':CURRENT['engine_version'],'payload':fingerprint},separators=(',',':')).encode()+b'\r\n'
         events=[{'kind':'snapshot','name':'de'},{'kind':'language','index':1},{'kind':'snapshot','name':'en'},
                 {'kind':'language','index':0},{'kind':'snapshot','name':'de_again'}]
         g=Gui(files,events=events);seconds=g.run();g.validate_layout();assert g.exit==0

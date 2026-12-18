@@ -155,10 +155,10 @@ class Engine(native.Engine):
             self.run(0x5182c,0x51831,'UI copy')
         return self.persisted_payload
 
-    def manual_click(self,position,commit=True,effective_preset=None):
+    def manual_click(self,position,commit=True,effective_preset=None,settings=None):
         new=native.HEAP+0x62000;items=self.alloc(self.count*self.desc)
         self.init_playlist(new,items,0x28,0)
-        self.parse_live_request({'settings':{'beginfirst':True,'playintro':False,'rememberposition':True},
+        self.parse_live_request({'settings':settings or {'beginfirst':True,'playintro':False,'rememberposition':True},
                                  'resumeposition':position},new)
         self.reg(self.spname,SP)
         if self.bits==64:

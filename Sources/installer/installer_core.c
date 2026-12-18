@@ -1,10 +1,13 @@
 /* Portable installation engine. The Windows frontend supplies only filesystem,
  * allocation, process checks and log output. All payloads are compiled in. */
 #include "installer_core.h"
+#include "target.h"
+#include "observed.h"
 #define MAX_JOBS 16
 #define MAX_DATA (64u*1024u*1024u)
 #define RECEIPT "bin/playlist-resume-install.json"
-#define BACKUP "playlist-resume-backup/"
+/* Keep historical backups in place. A new Steam build has different originals. */
+#define BACKUP (string_equal(PR_ENGINE_VERSION,"2.8.42") ? "playlist-resume-backup/" : "playlist-resume-backup/" PR_ENGINE_VERSION "/")
 
 static size_t length(const char *s){size_t n=0;while(s[n])n++;return n;}
 static void copy(void *d,const void *s,size_t n){unsigned char *a=d;const unsigned char *b=s;for(size_t i=0;i<n;i++)a[i]=b[i];}
@@ -87,13 +90,29 @@ static int read_inventory(const PrFS *fs,Inventory *i,PrStatus *status){
         if(n<3&&i->files[n].exists)status->found=1;
     }
     if(!status->found){text(status->label,sizeof status->label,"Nicht gefunden");text(status->detail,sizeof status->detail,"Bitte den Wallpaper-Engine-Installationsordner auswählen.");return 0;}
+    /* A field report identifies a file set. Only current/legacy patch recipes
+     * can authorize writes. Do not mix individual matches across versions. */
+    if(!string_equal(OBSERVED_ENGINE,PR_ENGINE_VERSION)){
+        unsigned matches=0;
+        while(matches<3 && digest(i->files+matches,observed[matches].size,observed[matches].hash))matches++;
+        if(matches==3){
+            text(status->label,sizeof status->label,PR_UNSUPPORTED);
+            text(status->detail,sizeof status->detail,PR_NO_RECIPE);
+            return 0;
+        }
+    }
     for(unsigned n=0;n<7;n++){
         PrBuffer *b=i->files+n;
         if(n<3&&digest(b,pr_current[n]->original_size,pr_current[n]->original_hash)){i->original[n]=1;continue;}
         if(n>=3&&!b->exists){i->original[n]=1;continue;}
         for(size_t k=0;k<pr_known_count;k++){
             const PrManifest *m=pr_known[k];
-            if(string_equal(m->filename,pr_paths[n])&&digest(b,m->patched_size,m->patched_hash)){i->matched[n]=m;break;}
+            if(!string_equal(m->filename,pr_paths[n]))continue;
+            /* Old DLLs and receipts can survive Steam updates. A modified
+             * primary file must reverse to this target's exact original. */
+            if(n<3 && (m->original_size!=pr_current[n]->original_size || !m->original_hash ||
+                       !equal(m->original_hash,pr_current[n]->original_hash,32)))continue;
+            if(digest(b,m->patched_size,m->patched_hash)){i->matched[n]=m;break;}
         }
         if(!i->matched[n]){
             text(status->label,sizeof status->label,"Unbekannte oder nicht unterstützte Dateien");
@@ -141,7 +160,7 @@ static int read_inventory(const PrFS *fs,Inventory *i,PrStatus *status){
             }
         }
     }
-    text(status->detail,sizeof status->detail,"Wallpaper Engine 2.8.42 (Steam): geprüfte Dateien erkannt.");return 1;
+    text(status->detail,sizeof status->detail,PR_DETECTED);return 1;
 }
 int pr_status(const PrFS *fs,PrStatus *status){Inventory i;int result=read_inventory(fs,&i,status);inventory_drop(&i);return result;}
 
@@ -247,7 +266,7 @@ int pr_run(const PrFS *fs,int action){
     }
     PrBuffer receipt={0};if(action==1&&!clone(&receipt,pr_receipt,pr_receipt_size))goto finish;
     if(!add(p,RECEIPT,inventory.files[7],receipt,0,4))goto finish;
-    if(!p->count){message(fs,action==1?"PlaylistResume v1.0.1 ist bereits vollständig installiert.":"Die Originaldateien sind bereits vorhanden.",0);result=0;goto finish;}
+    if(!p->count){message(fs,action==1?PR_TITLE " ist bereits vollständig installiert.":"Die Originaldateien sind bereits vorhanden.",0);result=0;goto finish;}
     if(!fs->stopped(fs->context)){message(fs,"Wallpaper Engine läuft noch. Bitte über das Taskleistensymbol vollständig beenden und erneut versuchen.",0);goto finish;}
     if(!backups(fs,originals)){message(fs,"Sicherung fehlgeschlagen. Programmdateien wurden nicht geändert.",0);goto finish;}
     for(unsigned i=1;i<p->count;i++){
@@ -267,7 +286,7 @@ int pr_run(const PrFS *fs,int action){
         if(!expected(fs,j->path,&j->after)){message(fs,"Prüfung nach dem Ersetzen fehlgeschlagen: ",j->path);goto rollback;}
         message(fs,j->after.exists?"Übernommen: ":"Entfernt: ",j->path);
     }
-    message(fs,action==1?"PlaylistResume v1.0.1 wurde installiert.":"Originaldateien wurden wiederhergestellt. Positionen und Einstellungen bleiben erhalten.",0);
+    message(fs,action==1?PR_TITLE " wurde installiert.":"Originaldateien wurden wiederhergestellt. Positionen und Einstellungen bleiben erhalten.",0);
     message(fs,"Sicherung: ",BACKUP);result=0;goto finish;
   rollback:
     result=1;

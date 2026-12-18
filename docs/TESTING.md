@@ -1,5 +1,13 @@
 # Testing and verification limits
 
+For the startup preview, follow [the development build steps](BUILD.md).
+The native tests use the pinned 2.8.42 selector. The new installer tests use
+synthetic observations to check detection, write refusal, upgrade with old
+DLLs, backup isolation and exact restore. The end-to-end Windows test for
+the reported 2.9.0.50 files is pending.
+
+### Published v1.0.1
+
 The project author confirmed on Windows that the 1.0.1-test preview fixes the
 startup regression. v1.0.1 embeds the same runtime bytes as that preview.
 The release installer changes the displayed version and recognizes the test

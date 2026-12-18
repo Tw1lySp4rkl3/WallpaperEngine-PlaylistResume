@@ -1,5 +1,27 @@
 # Architecture
 
+## Startup options in the development build
+
+The playlist settings dialog has a button for sorted, timed playlists.
+It stages changes until Apply. The example uses an adjustable previous
+position and has no access to the saved checkpoint. Only the settings
+`resumestart` and `resumenext` are added. The existing `rememberposition`
+switch still enables the feature. Apply selects the required native
+first-start option and clears the native intro-only option.
+
+The parser accepts integer modes −1 through 5. Codes 1 through 7 in bits
+9–11 encode those values. Bit 12 selects the following row after the intro.
+Missing or invalid mode values use the original v1.0.x path. The row-click
+marker in bit 8 and its one-based index in bits 16–31 remain independent.
+
+At first activation on each monitor, −1 selects the successor, wrapping
+at the end. Zero repeats the last confirmed row. Positive values play the
+first N entries, followed by either the saved row or its successor. At least
+one regular row remains for short lists. Without a checkpoint playback
+starts at 1. If the final startup row is itself the target, the next change
+continues to the following row. A manual selection ends startup immediately.
+Temporary startup rows never replace an existing saved checkpoint.
+
 ## Installer
 
 `Sources/installer/installer_gui.c` creates a standard Win32 window with version,
@@ -16,7 +38,14 @@ install services, set an autorun entry or use the network.
 
 ## Current and legacy data
 
-There are two source data files:
+Two catalogues authorize installation and restoration. The separate
+`observed.json` only identifies an unsupported update. All three primary
+file sizes and hashes must match the observation. Older DLLs can survive a
+Steam update, so they cannot establish compatibility. Legacy recipes for
+primary files must reconstruct the target engine's exact original bytes.
+Backups for 2.8.42 retain the original folder. Other targets use a separate
+subdirectory named after their engine version.
+
 
 - `patches.json`: the current five runtime recipes and project/engine versions.
 - `legacy.json`: all earlier supported releases, their rollback recipes, optional

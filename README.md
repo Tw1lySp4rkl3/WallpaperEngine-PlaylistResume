@@ -1,4 +1,51 @@
-# PlaylistResume v1.0.1
+# PlaylistResume · Startup options / Startverhalten
+
+> **Development branch.** The installer and ZIP inherited from v1.0.1 target
+> Wallpaper Engine **2.8.42**. The reported **2.9.0.50** files can be identified
+> by the new diagnostic code. A compatible patch for that build is still pending.
+>
+> **Testbranch.** Die EXE und die ZIP aus v1.0.1 passen nur zu **2.8.42**.
+> Der neue Dateivergleich erkennt den gemeldeten Stand **2.9.0.50**.
+> Für diesen Stand gibt es hier noch keinen passenden Installer.
+
+[Interaktive Vorschau herunterladen](https://raw.githubusercontent.com/Tw1lySp4rkl3/WallpaperEngine-PlaylistResume/test/we-2.9.50-startup/docs/PlaylistResume-Test.html)
+· [Build and test instructions](docs/BUILD.md)
+
+Save the HTML file and open it locally in a browser. The demo uses a sample
+playlist. File comparison is optional and runs locally. No installation is required.
+
+Die HTML-Datei lokal speichern und im Browser öffnen. Die Vorschau zeigt eine
+Beispielplaylist. Der optionale Dateivergleich liest die ausgewählten Dateien
+lokal und ändert deine Installation nicht.
+
+### Last shown / Zuletzt lief · 8
+
+| Slider / Regler | Replay / Letztes Bild | Skip / Nächstes Bild |
+| --- | --- | --- |
+| −1 | — | **9 → 10** |
+| 0 | **8 → 9** | — |
+| 1 | 1 → 8 → 9 | 1 → 9 → 10 |
+| 2 | 1 → 2 → 8 → 9 | 1 → 2 → 9 → 10 |
+| 3 | 1 → 2 → 3 → 8 → 9 | 1 → 2 → 3 → 9 → 10 |
+| 4 | 1 → 2 → 3 → 4 → 8 → 9 | 1 → 2 → 3 → 4 → 9 → 10 |
+| 5 | 1 → 2 → 3 → 4 → 5 → 8 → 9 | 1 → 2 → 3 → 4 → 5 → 9 → 10 |
+
+The startup wallpapers leave the saved position intact. The playlist wraps
+after its last entry. Clicking a row during startup takes priority.
+
+Die Startbilder überschreiben die gespeicherte Position nicht. Nach dem
+letzten Eintrag folgt Bild 1. Ein Klick in die Playlist hat Vorrang.
+
+### Published releases / Veröffentlichte Versionen
+
+| PlaylistResume | Wallpaper Engine (Steam) |
+| --- | --- |
+| [v1.0.1](https://github.com/Tw1lySp4rkl3/WallpaperEngine-PlaylistResume/releases/tag/v1.0.1) | 2.8.42 |
+| [v1.0](https://github.com/Tw1lySp4rkl3/WallpaperEngine-PlaylistResume/releases/tag/v1.0) | 2.8.42 |
+
+---
+
+# PlaylistResume v1.0.1 · Stable release / Stabile Version
 
 Unofficial playlist resume mod for **Wallpaper Engine 2.8.42 – Steam Edition**.
 

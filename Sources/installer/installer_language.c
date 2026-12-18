@@ -1,8 +1,12 @@
 #include "installer_language.h"
+#include "target.h"
+#include "observed.h"
 typedef struct { const char *de,*en; int prefix; } Translation;
 static const Translation translations[]={
-    {"Vollständiger Installer für Wallpaper Engine 2.8.42 (Steam).\r\nInstalliert den Mod direkt oder aktualisiert eine vorhandene Installation.",
-     "Complete installer for Wallpaper Engine 2.8.42 (Steam).\r\nInstalls the mod or updates an existing installation.",0},
+    {PR_UNSUPPORTED,"Detected Wallpaper Engine " OBSERVED_ENGINE " (file version " OBSERVED_FILE_VERSION ")",0},
+    {PR_NO_RECIPE,"This installer only supports Wallpaper Engine " PR_ENGINE_VERSION ". Files will be left unchanged.",0},
+    {PR_INTRO,
+     "Complete installer for Wallpaper Engine " PR_ENGINE_VERSION " (Steam).\r\nInstalls the mod or updates an existing installation.",0},
     {"Wallpaper-Engine-Ordner","Wallpaper Engine folder",0},
     {"Bitte den Ordner auswählen, in dem wallpaper32.exe und wallpaper64.exe liegen.\r\nDen Ordner wallpaper_engine wählen – nicht bin oder den Steam-Hauptordner.",
      "Select the folder containing wallpaper32.exe and wallpaper64.exe.\r\nChoose wallpaper_engine, rather than bin or the main Steam folder.",0},
@@ -46,13 +50,13 @@ static const Translation translations[]={
     {"Installiert – v","Installed – v",1},
     {"Nicht installiert","Not installed",0},
     {"Unvollständige Installation – Reparatur möglich","Incomplete installation – repair available",0},
-    {"Wallpaper Engine 2.8.42 (Steam): geprüfte Dateien erkannt.","Wallpaper Engine 2.8.42 (Steam): verified files detected.",0},
+    {PR_DETECTED,"Wallpaper Engine " PR_ENGINE_VERSION " (Steam): verified files detected.",0},
     {"Beschädigter Positionsspeicher: ","Corrupt position data: ",1},
     {"Vorhandene Original-Sicherung ist verändert: ","Existing original backup has been modified: ",1},
     {"Nicht genügend Arbeitsspeicher.","Not enough memory.",0},
     {"Original konnte nicht rekonstruiert werden: ","Original could not be reconstructed: ",1},
     {"Ungültige Patchdaten: ","Invalid patch data: ",1},
-    {"PlaylistResume v1.0.1 ist bereits vollständig installiert.","PlaylistResume v1.0.1 is already fully installed.",0},
+    {PR_TITLE " ist bereits vollständig installiert.",PR_TITLE " is already fully installed.",0},
     {"Die Originaldateien sind bereits vorhanden.","The original files are already present.",0},
     {"Wallpaper Engine läuft noch. Bitte über das Taskleistensymbol vollständig beenden und erneut versuchen.",
      "Wallpaper Engine is still running. Fully exit it using the system tray icon, then try again.",0},
@@ -63,7 +67,7 @@ static const Translation translations[]={
     {"Prüfung nach dem Ersetzen fehlgeschlagen: ","Verification after replacement failed: ",1},
     {"Übernommen: ","Applied: ",1},
     {"Entfernt: ","Removed: ",1},
-    {"PlaylistResume v1.0.1 wurde installiert.","PlaylistResume v1.0.1 has been installed.",0},
+    {PR_TITLE " wurde installiert.",PR_TITLE " has been installed.",0},
     {"Originaldateien wurden wiederhergestellt. Positionen und Einstellungen bleiben erhalten.",
      "Original files have been restored. Positions and settings are preserved.",0},
     {"Sicherung: ","Backup: ",1},
