@@ -25,7 +25,7 @@ BaseBuilder=previous.Builder
 previous.OUT=OUT
 
 
-def build_dlls():
+def build_dlls(engine='2.8.42'):
     zig=os.environ.get('PIRS_ZIG',str(ROOT/'analysis/toolchain/ziglang/zig'))
     zig_path=Path(zig).resolve()
     headers=Path(os.environ.get('PIRS_WIN_HEADERS',zig_path.parent/'lib/libc/include/any-windows-any'))
@@ -33,6 +33,7 @@ def build_dlls():
         dest=OUT/f'PlaylistResume{bits}.dll'
         args=[zig,'cc','-target',target,'-isystem',str(headers),'-shared','-O2','-ffreestanding',
               '-fno-builtin','-fno-stack-protector','-nostdlib','-Wl,--entry,'+entry]
+        if engine=='2.9.50':args+=['-DPIRS_WE29']
         if bits==32:args+=['-mstackrealign']
         args+=['-o',str(dest),str(SOURCE/'resume_core.c'),str(SOURCE/'resume_win.c'),'-lkernel32']
         subprocess.run(args,check=True)
@@ -46,7 +47,7 @@ def build_dlls():
         assert p.verify_checksum()
         assert [d.dll.lower() for d in p.DIRECTORY_ENTRY_IMPORT]==[b'kernel32.dll']
         assert {e.name for e in p.DIRECTORY_ENTRY_EXPORT.symbols}=={b'ResumePrepare',b'ResumeCommit'}
-        manifest=dict(filename=dest.name,kind='new',version='2.8.42',revision='R04',original_sha256=None,
+        manifest=dict(filename=dest.name,kind='new',version=engine,revision='R04',original_sha256=None,
                       original_size=0,patched_size=len(data),patched_sha256=hashlib.sha256(data).hexdigest(),
                       contents_hex=data.hex())
         (OUT/(dest.stem+'.patch.json')).write_text(json.dumps(manifest,indent=2)+'\n')
@@ -54,6 +55,9 @@ def build_dlls():
 
 
 class BuilderR04(BaseBuilder):
+    manager64 = 0x4e52e0
+    manager32 = 0x7f75a0
+
     def __init__(self,bits):
         super().__init__(bits)
         self.body[:len(b'PLAYLIST-RESUME\0')]=b'PLAYLIST-RESUME\0'
@@ -124,7 +128,7 @@ class BuilderR04(BaseBuilder):
                 if operand.type!=X86_OP_MEM:continue
                 targets={0x1111:self.prepare_iat,0x2222:self.commit_iat,
                          0x3333:self.manual_key,0x4444:self.manual_key+14,
-                         0x5555:self.base+0x4e52e0}
+                         0x5555:self.base+self.manager64}
                 if self.bits==64 and operand.mem.base==X86_REG_RIP and operand.mem.disp in targets:
                     target=targets[operand.mem.disp]
                     at=i.address-self.base-rva+i.disp_offset
@@ -134,7 +138,7 @@ class BuilderR04(BaseBuilder):
             if self.bits==32:
                 from capstone.x86_const import X86_OP_IMM
                 for operand in i.operands:
-                    if operand.type==X86_OP_IMM and operand.imm in [self.manual_key,self.manual_key+14,0x7f75a0]:
+                    if operand.type==X86_OP_IMM and operand.imm in [self.manual_key,self.manual_key+14,self.manager32]:
                         self.relocs.append(i.address-self.base+i.imm_offset)
         self.body[off:off+len(code)]=code
         return rva
@@ -289,6 +293,9 @@ class BuilderR04(BaseBuilder):
                 ret
             ''','commit_successful_regular_checkpoint')
             self.call_hook(0x52b7f,wrapper,0x2da30,'commit_wrapper_before_descriptor_cleanup')
+        return self.finish_image()
+
+    def finish_image(self):
         manifest=super().finalize()
         # The loader replaces import pointers. Give the added IAT its own RW,
         # non-executable page instead of putting writable pointers in code.

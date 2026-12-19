@@ -1,10 +1,27 @@
 # Testing and verification limits
 
 For the startup preview, follow [the development build steps](BUILD.md).
-The native tests use the pinned 2.8.42 selector. The new installer tests use
-synthetic observations to check detection, write refusal, upgrade with old
-DLLs, backup isolation and exact restore. The end-to-end Windows test for
-the reported 2.9.0.50 files is pending.
+The 2.9.50 tests run selection instructions from both pinned EXEs with
+controlled JSON, string, renderer and filesystem boundaries. They cover 53
+startup cases per architecture, manual selection, duplicate files, presets
+and unsupported groups. Separate tests exercise the Windows DLLs and the
+compiled installer with simulated platform calls. Installation, interrupted
+replacement, rollback and byte-exact restore use the actual pinned inputs.
+
+### Windows acceptance test for v1.1.0-test
+
+1. Fully exit Wallpaper Engine. Leave the two old DLLs and receipt in place
+   if Steam replaced the original program files. Install with the test setup.
+2. Open a sorted timer playlist with at least ten entries. Apply mode −1 and
+   confirm the outer settings window. Click row 8 in the strip and wait for it
+   to display. Exit via the tray, restart and expect row 9, then 10.
+3. Re-select row 8 before each repeat. Mode 0 should give 8 → 9. Mode 2 with
+   replay should give 1 → 2 → 8 → 9. With skip it should give 1 → 2 → 9 → 10.
+4. Test a manual click during startup, a second monitor and the last row
+   wrapping to 1. Check that day/night and random playlists remain native.
+5. Exit via the tray and use the same test installer to restore the originals.
+
+A real Windows session with Steam and live rendering is still pending.
 
 ### Published v1.0.1
 
@@ -17,7 +34,7 @@ The installer is built as an x86 Windows GUI executable. Automated checks
 execute its compiled code with substituted Win32 APIs. These checks cover the
 tested scenarios. Real Windows file permissions and other setups can differ.
 
-## Run checks
+## Run checks for the published 2.8.42 installer
 
 Build the installer first, then run from `Sources` with the exact originals:
 

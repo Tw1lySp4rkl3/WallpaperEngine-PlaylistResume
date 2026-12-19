@@ -115,6 +115,11 @@ static int read_inventory(const PrFS *fs,Inventory *i,PrStatus *status){
             if(digest(b,m->patched_size,m->patched_hash)){i->matched[n]=m;break;}
         }
         if(!i->matched[n]){
+            if(n==2 && string_equal(PR_ENGINE_VERSION,OBSERVED_ENGINE)){
+                text(status->label,sizeof status->label,"Abweichende scripts.js");
+                text(status->detail,sizeof status->detail,"Beide EXE-Dateien passen. Bitte die aktuelle ui/dist/scripts/scripts.js prüfen.");
+                return 0;
+            }
             text(status->label,sizeof status->label,"Unbekannte oder nicht unterstützte Dateien");
             text(status->detail,sizeof status->detail,pr_paths[n]);return 0;
         }

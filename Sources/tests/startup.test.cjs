@@ -62,6 +62,25 @@ test('diagnostic report requires the whole observed set and correct file lengths
   assert.match(local.conclusion(result),/Unterschiedliche/);
 });
 
+test('file comparison separates the two 2.9 UI revisions and the private test output',
+  {skip:!process.env.WE_TEST_CATALOG},()=>{
+    const recipes=loadManifests(process.env.WE_TEST_CATALOG);
+    if(recipes[0].version!=='2.9.50')return;
+    const result={};
+    for(const f of recipes.slice(0,3)){
+      const key=path.basename(f.filename).toLowerCase();
+      result[key]={state:local.classify(f.original_sha256,f.original_size,local.catalog[key])};
+    }
+    assert.match(local.conclusion(result),/passen zum Testinstaller/);
+    result['scripts.js']={state:'observed'};
+    assert.match(local.conclusion(result),/weicht/);
+    for(const f of recipes){
+      const key=path.basename(f.filename).toLowerCase();
+      result[key]={state:local.classify(f.patched_sha256,f.patched_size,local.catalog[key])};
+    }
+    assert.match(local.conclusion(result),/Alle fünf Dateien passen/);
+  });
+
 test('example selection is private, Cancel reverts and empty or unsupported lists cannot be enabled',()=>{
   for(const [options,list] of [[{order:'random'},items],[{mode:'logon'},items],[{},[]]]){
     const scope={settings:{...settings,...options}};

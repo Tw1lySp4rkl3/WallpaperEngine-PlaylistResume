@@ -11,7 +11,7 @@ first-start option and clears the native intro-only option.
 
 The parser accepts integer modes −1 through 5. Codes 1 through 7 in bits
 9–11 encode those values. Bit 12 selects the following row after the intro.
-Missing or invalid mode values use the original v1.0.x path. The row-click
+Missing or invalid modes default to one startup wallpaper and replay. The row-click
 marker in bit 8 and its one-based index in bits 16–31 remain independent.
 
 At first activation on each monitor, −1 selects the successor, wrapping
@@ -21,6 +21,21 @@ one regular row remains for short lists. Without a checkpoint playback
 starts at 1. If the final startup row is itself the target, the next change
 continues to the following row. A manual selection ends startup immediately.
 Temporary startup rows never replace an existing saved checkpoint.
+
+## Wallpaper Engine 2.9.50
+
+The engine stores progress in a group vector. For an enabled, sorted timer
+playlist the runtime accepts exactly one ordinary group with ID zero. It checks
+the group before accessing its index. Day/night groups and unsupported layouts
+are left alone. The shared checkpoint key and disk format are unchanged.
+
+The parser stores the mode and skip choice in a byte of alignment padding
+before sunrise. The ordinary playlist copy carries that byte into the live
+node. A marked click supplies a one-based row in the two padding bytes after
+sunset only for the synchronous selection. The adapter translates these fields
+into the logical flags described above. Native flags are written one byte at a
+time so the adjacent day/night fields remain intact. A UI request is removed
+from the configuration copy before the live selection executes.
 
 ## Installer
 
@@ -39,7 +54,7 @@ install services, set an autorun entry or use the network.
 ## Current and legacy data
 
 Two catalogues authorize installation and restoration. The separate
-`observed.json` only identifies an unsupported update. All three primary
+`observed.json` identifies the first reported 2.9.50 file set for diagnostics. All three primary
 file sizes and hashes must match the observation. Older DLLs can survive a
 Steam update, so they cannot establish compatibility. Legacy recipes for
 primary files must reconstruct the target engine's exact original bytes.
@@ -87,8 +102,8 @@ Native hooks call `ResumePrepare` before selecting a wallpaper and `ResumeCommit
 after the actual renderer is known.
 
 The startup wallpaper is protected from overwriting the regular checkpoint.
-Following the startup prelude, selection replays the saved wallpaper and continues
-the sorted playlist. A manual click in the lower playlist strip carries a one-shot
+The first regular selection replays the saved wallpaper or advances to its successor,
+according to the selected mode. A manual click in the lower playlist strip carries a one-shot
 row index at the top level of the selection message. The live selectPlaylist
 path reads it from the incoming message and removes it from the copy used for
 configuration. Older settings.resumeposition values are ignored by the native

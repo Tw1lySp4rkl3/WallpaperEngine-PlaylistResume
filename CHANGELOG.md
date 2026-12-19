@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.1.0-test · Windows verification pending
+
+- Add a separate build for the pinned Wallpaper Engine 2.9.50 Steam files.
+- Select the next wallpaper with −1, replay with 0 or start with up to five
+  wallpapers and choose whether to replay or skip the last saved row.
+- Handle clicks in the new playlist strip and preserve per-monitor checkpoints.
+- Recognize remaining v1.0.1 DLLs after Steam updates and separate backups by engine version.
+- Keep the original v1.0 and v1.0.1 packages for Wallpaper Engine 2.8.42.
+
 ## v1.0.1 - 2026-11-04
 
 - Fix a saved playlist click being replayed at startup and overwriting the latest position.

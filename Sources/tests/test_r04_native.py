@@ -25,9 +25,11 @@ API_PREPARE,API_COMMIT=0x50000000,0x50000010
 
 
 class Core:
-    def __init__(self,bits):
-        dest=OUT/f'core{bits}.so'
+    def __init__(self,bits,we29=False):
+        suffix='-we29' if we29 else ''
+        dest=OUT/f'core{bits}{suffix}.so'
         args=['gcc','-shared','-fPIC','-O2','-Wall','-Wextra','-Werror','-DPIRS_TEST']
+        if we29:args+=['-DPIRS_WE29']
         if bits==32:args+=['-DPIRS_LAYOUT32']
         args+=['-o',str(dest),str(SOURCE/'resume_core.c'),str(SOURCE/'resume_test_platform.c')]
         subprocess.run(args,check=True)

@@ -200,6 +200,8 @@ summary{cursor:pointer;color:var(--blue);font-size:14px;padding-block:6px}
 "use strict";
 const catalog={"wallpaper32.exe":{"name":"wallpaper32.exe","orig":"daac1ea7c991207fdb6098616757e3dae393850f6862845db55d04921b6bda07","patch":"28e0fc93473747ae4882770fbf35cccca044c893d767503b791fab27d8773cd4","prev":{"e6b36d0f3b610883c184311fa10d7370493ab4deecfb1c721d711d9ef2d1033a":"1.0","c05e1bb7037ff8add67302d7211ae2a4868fa6db4d3a9a02103ef8dd55251e8f":"R03","d2e02e1086e269d8bd3c6a01ba1626e6c6b81bf0c82418b0a8a4008aff457617":"R02","e79fb3f5f6ba6c284bf8edc36ecc3e036a13984b9a93c9fd70111cc71430c08f":"R01"}},"wallpaper64.exe":{"name":"wallpaper64.exe","orig":"40e2ce021e9352324fadb3b8f72b8ba2a7ee95b71cc571d5b9f84be75cd993b0","patch":"4a319d94b6a2dac8ac75a9856cc2d2ee991aab3b6f67770516b18d5781a9617b","prev":{"c867f82a129e276985faed0abba7b0e497b5ecaca2b99e330b5d7333fc25634b":"1.0","65a7e6c1accddb551be47ac50c1195117fef4d1678bd6f1b4c0690bb43052e34":"R03","ef6091130540f7d5be20b5f0f97273cf44e61ca6e8e389b0ac3ef5fe8df50e4f":"R02","8ac79c8dfce46c52db33e6961dca61a4e30e19afcbe5290ce0cda8a0900b36bb":"R01"}},"scripts.js":{"name":"ui/dist/scripts/scripts.js","orig":"ab5a72773ceca706e5f352b0e436b19d1cc20f4b70fd4e310e30d62f80540903","patch":"c8413686a752693e20ad845f631ef8b01bb06bca739db42f0e82f7a4caec1085","prev":{"be82571f5b129d05d540ce475f5b2955e0b76a204e6e2a1cdf15461e5ab7fb90":"1.0","82047503bd58595862bfca1db76f81c28836c02fcb0c8b549def383f1008e3d5":"R02"}},"playlistresume32.dll":{"name":"PlaylistResume32.dll","orig":null,"patch":"f8ba6171f077eb7a13b91049bdb475aa1775203e2d3a05aefe9bac5d6d2190f0","prev":{"c43831abf2b3638fb579e2d61d58a21ab77784ea9c76ccef8df8a30e7f85fddd":"1.0","41511655b3c65dcc0b54a3b50bf0d41f7cbf5913e937edbfd02188631c730dd1":"checkpoint-test"}},"playlistresume64.dll":{"name":"PlaylistResume64.dll","orig":null,"patch":"5719f351653eabeaa78433b255600103064a5e98affb56fbf130ef6ddaf56b4f","prev":{"444102da9c499a01b768393286ee0876ce42e01095648dad7c7c72e76022d037":"1.0","b529dc02c8c071d10329dcf707e9fcb35f350f313e62a80c2de50c084d072fba":"checkpoint-test"}}};
 const amount=12;
+const testFiles={"wallpaper32.exe":[5706752,"98754b146a371ad128a7a432d2c7c83bea38b0887e984321720a21521cfabb6e"],"wallpaper64.exe":[6850048,"74443fd02109085e39f4125de30860789b63767ad196ec5efbd91497c5d69747"],"ui/dist/scripts/scripts.js":[1715272,"f02814cbc8c8cce3ce7c995b6e94773b1fbd18e39b5c26a302f339f37830bb73"],"PlaylistResume32.dll":[13312,"b3ce9152343bc5bd9445cb652ef97f29999f5b940c539d4c84b6acace4f6ef38"],"PlaylistResume64.dll":[12800,"94e35021311404a5015264abae187a54f066f984d61904dd6824e72f3a422db7"]};
+const testUI=[1703955,"2682b09461600afa568ab49fef78cca96bdbc09d45c435b69f57565917a1f0be"];
 const observed={"engine_version":"2.9.50","file_version":"2.9.0.50","files":[{"filename":"wallpaper32.exe","size":5704656,"sha256":"c8f4f8bca6300b8e002280b3b9455ba2e88201937e6a263be7dfc065d124cef9"},{"filename":"wallpaper64.exe","size":6847448,"sha256":"8d25c14c6f139a964bcc031f4201785cd988c034317cf500650615a8121faa5a"},{"filename":"ui/dist/scripts/scripts.js","size":1703648,"sha256":"0ba296b42571ff2cb78867b8e4626c32ca6ecf4436aabbccd56135fcbb174900"}]};
 /* Standalone preview and the playlist settings dialog use this same model.
  * Only the mode and the optional skip-after-intro flag are saved. */
@@ -298,6 +300,9 @@ resumeDialog(state,Array.from({length:amount},()=>({})), 'de-de');
 const dialog=state.resume;
 dialog.open();
 function classify(sha,length,def){
+  const expected=testFiles[def.name];
+  if(expected && expected[0]===length && expected[1]===sha)return 'test';
+  if(def.name.endsWith('/scripts.js') && length===testUI[0] && sha===testUI[1])return 'testUI';
   const reported=observed.files.find(f=>f.filename===def.name);
   if(reported && reported.size===length && sha===reported.sha256)return 'observed';
   return sha===def.patch?'patch':sha===def.orig?'original':def.prev[sha]?'prev':'unknown';
@@ -321,7 +326,7 @@ async function inspect(file,def){
   const sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
   const version=def.name.endsWith('.exe')?versionOf(bytes):'';
   const state=classify(sha,bytes.length,def);
-  const label={observed:'2.9.50 · bislang nicht unterstützt',patch:'Passt zu v1.0.1',original:'Original 2.8.42',prev:'Ältere Mod-Datei · '+def.prev[sha],unknown:'Unbekannt für v1.0.1'}[state];
+  const label={test:'Passt zu v1.1.0-test',testUI:'2.9.50 · passend für den Test',observed:def.name.endsWith('.exe')?'2.9.50 · passend für den Test':'2.9.50 · andere Oberfläche',patch:'Passt zu v1.0.1',original:'Original 2.8.42',prev:'Ältere Mod-Datei · '+def.prev[sha],unknown:'Unbekannter Dateistand'}[state];
   return {state,sha,version,label,bytes:bytes.length};
 }
 function conclusion(results){
@@ -331,11 +336,21 @@ function conclusion(results){
   if(all.some(f=>f.state==='unknown'))return 'Mindestens eine Datei gehört zu keinem bekannten Stand. Ein Update ist eine mögliche Ursache. Bitte den alten Patch nicht anwenden. Die Dateiversion allein belegt keine Kompatibilität.';
   if(all.some(f=>f.state==='error'))return 'Mindestens eine Datei konnte nicht geprüft werden. Prüfe die Auswahl und versuche es noch einmal.';
   if(core.some(f=>!f))return 'Wähle für den Vergleich beide EXE-Dateien und scripts.js aus. Die DLLs sind optional. Du kannst die Dateien nacheinander hinzufügen.';
-  if(core.every(f=>f.state==='observed')){
-    const leftover=all.length===5&&all.slice(3).every(f=>f.state==='patch');
-    return 'Die beiden EXE-Dateien und die Oberfläche stimmen mit dem gemeldeten Stand 2.9.0.50 überein. PlaylistResume v1.0.1 unterstützt nur 2.8.42.'+(leftover?' Die beiden DLLs von v1.0.1 sind noch vorhanden. Allein können sie den Patch nicht aktivieren.':'');
+  if(core.every(f=>f.state==='test')){
+    const dlls=[results['playlistresume32.dll'],results['playlistresume64.dll']];
+    if(dlls.every(f=>f && f.state==='test'))return 'Alle fünf Dateien passen zu v1.1.0-test für Wallpaper Engine 2.9.50. Der Installer prüft zusätzlich die Installationsinfo.';
+    if(dlls.some(f=>f && f.state!=='test'))return 'Die Oberfläche und die EXE-Dateien passen zu v1.1.0-test. Mindestens eine DLL weicht ab. Prüfe den Status im Testinstaller.';
+    return 'Die Oberfläche und die EXE-Dateien passen zu v1.1.0-test. Für einen vollständigen Abgleich fehlen noch DLLs.';
   }
-  if(core.some(f=>f.state==='observed'))return 'Unterschiedliche Dateistände erkannt. Der Installer für 2.8.42 passt nicht zu dieser Kombination.';
+  if(core[0].state==='observed'&&core[1].state==='observed'&&core[2].state==='testUI'){
+    const old=results['playlistresume32.dll']?.state==='patch' && results['playlistresume64.dll']?.state==='patch';
+    return 'Die drei Ausgangsdateien passen zum Testinstaller v1.1.0-test für Wallpaper Engine 2.9.50.'+(old?' Die beiden DLLs von v1.0.1 können im Ordner bleiben.':'');
+  }
+  if(core.every(f=>f.state==='observed')){
+    const leftover=results['playlistresume32.dll']?.state==='patch'&&results['playlistresume64.dll']?.state==='patch';
+    return 'Beide EXE-Dateien passen zu 2.9.0.50. Die scripts.js aus dem ersten Bericht weicht von der Testversion ab. Der Installer lässt diese Kombination unverändert.'+(leftover?' Die beiden DLLs von v1.0.1 sind noch vorhanden. Allein können sie den Patch nicht aktivieren.':'');
+  }
+  if(all.some(f=>['observed','testUI','test'].includes(f.state)))return 'Unterschiedliche Dateistände erkannt. Der Installer für 2.8.42 passt nicht zu dieser Kombination.';
   if(core.every(f=>f.state==='original'))return 'Beide EXE-Dateien und die Oberfläche entsprechen den Originalen von 2.8.42. Dort ist der Patch nicht aktiv. Übrig gebliebene DLLs allein reichen nicht aus.';
   if(all.some(f=>f.state==='prev'))return 'Es sind Dateien eines früheren Mod-Stands dabei. Prüfe den genauen Status im Installer.';
   if(core.every(f=>f.state==='patch'))return (all.length===5?'Alle fünf geprüften Dateien passen zu v1.0.1.':'Beide EXE-Dateien und die Oberfläche passen zu v1.0.1. Die DLLs sind noch nicht vollständig geprüft.')+' Prüfe nun die Playlist-Einstellungen und ob beim Wechsel neue Logeinträge entstehen.';
@@ -371,7 +386,7 @@ function landscape(id,idx){
   }
   if(id%3===0){
     for(let i=0;i<22;i++){
-      const left=i*15-9,hei=9+rand()*61+(Math.abs(left-px)<35?-10:0);
+      const left=i*15-9,hei=Math.max(2,9+rand()*61+(Math.abs(left-px)<35?-10:0));
       str+='<path d="M'+left+' 143v-'+hei+'h16V143Z" fill="'+d+'"/>';
       for(let j=0;j<hei-12;j+=6)if(rand()>.36)str+='<path d="M'+(left+3)+' '+(143-hei+5+j)+'h4m2 0h3" stroke="#ffd29e" stroke-width="2" opacity=".7"/>';
     }
@@ -456,7 +471,7 @@ function tab(diag){
 $('modeDemo').onclick=()=>tab(false);$('modeDiag').onclick=()=>tab(true);
 let results={},busy=false;
 function refresh(){
-  $('rows').replaceChildren();const report=['PlaylistResume · v1.0.1 für 2.8.42 · Vergleich mit 2.9.0.50'];
+  $('rows').replaceChildren();const report=['PlaylistResume · v1.0.1 für 2.8.42 · v1.1.0-test für 2.9.50'];
   for(const [key,def] of Object.entries(catalog)){
     const row=document.createElement('div'),name=document.createElement('code'),label=document.createElement('div');
     const info=results[key];
@@ -465,7 +480,7 @@ function refresh(){
     if(info){
       label.textContent=info.label;
       if(info.version)name.textContent+='  ·  '+info.version;
-      label.classList.add(['unknown','error','observed'].includes(info.state)?'amber':'good');
+      label.classList.add((['unknown','error'].includes(info.state)||(key==='scripts.js'&&info.state==='observed'))?'amber':'good');
       report.push(def.name+(info.version?' · Dateiversion '+info.version:'')+' · '+info.label);
       if(info.sha)report.push(info.bytes+' Bytes · SHA-256 '+info.sha);
     }else label.textContent=def.orig?'Noch nicht ausgewählt':'Optional';

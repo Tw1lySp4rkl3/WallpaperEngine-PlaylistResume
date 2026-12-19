@@ -35,11 +35,14 @@ def align(value, boundary):
 
 
 class Builder:
+    pins = PINNED_SHA
+    engine = "2.8.42"
+
     def __init__(self, bits):
         self.bits = bits
         self.name = f"wallpaper{bits}.exe"
         self.original = (INPUT / self.name).read_bytes()
-        if sha(self.original) != PINNED_SHA[self.name]:
+        if sha(self.original) != self.pins[self.name]:
             raise ValueError('Unknown original: ' + self.name)
         self.data = bytearray(self.original)
         self.pe = pefile.PE(data=self.original)
@@ -160,7 +163,7 @@ class Builder:
         self.data.extend(appended)
         checksum = pefile.PE(data=self.data).generate_checksum()
         self.write_offset(pe.OPTIONAL_HEADER.get_field_absolute_offset("CheckSum"), struct.pack("<I", checksum), "checksum")
-        manifest = dict(filename=self.name, kind="pe", version="2.8.42", revision="R02",
+        manifest = dict(filename=self.name, kind="pe", version=self.engine, revision="R02",
                         architecture='x64' if self.bits == 64 else 'x86', original_sha256=sha(self.original), patched_sha256=sha(self.data),
                         original_size=len(self.original), patched_size=len(self.data), changes=self.changes,
                         append_hex=appended.hex(), hooks=self.hooks)

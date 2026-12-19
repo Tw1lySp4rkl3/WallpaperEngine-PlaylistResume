@@ -3,6 +3,8 @@
 #include "observed.h"
 typedef struct { const char *de,*en; int prefix; } Translation;
 static const Translation translations[]={
+    {"Abweichende scripts.js","Different scripts.js",0},
+    {"Beide EXE-Dateien passen. Bitte die aktuelle ui/dist/scripts/scripts.js prüfen.","Both EXEs match. Please check the current ui/dist/scripts/scripts.js.",0},
     {PR_UNSUPPORTED,"Detected Wallpaper Engine " OBSERVED_ENGINE " (file version " OBSERVED_FILE_VERSION ")",0},
     {PR_NO_RECIPE,"This installer only supports Wallpaper Engine " PR_ENGINE_VERSION ". Files will be left unchanged.",0},
     {PR_INTRO,

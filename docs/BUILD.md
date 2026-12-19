@@ -15,21 +15,54 @@ These are development dependencies. End users only need the supplied installer.
 
 ## Startup preview on this branch
 
-The branch labels the local preview **1.1.0-test**. It uses the supported
-**2.8.42** originals for development. The patch builder still rejects files
-with other hashes. Keep the two build directories separate from the published
-catalogue and the input directory.
+The **1.1.0-test** builder selects one complete set of originals by SHA-256.
+Keep a copy of the files in their own input directory. Use separate output
+directories for each build. The two archived releases still target **2.8.42**.
 
-From `Sources` with the original 2.8.42 files in one directory, run the following.
+### Test build for Wallpaper Engine 2.9.50
+
+The Steam EXEs report file version 2.9.0.50. Copy these three original files
+side by side, taking the UI file from `ui/dist/scripts/`.
+
+| File | Bytes | SHA-256 |
+| --- | ---: | --- |
+| wallpaper32.exe | 5,704,656 | `c8f4f8bca6300b8e002280b3b9455ba2e88201937e6a263be7dfc065d124cef9` |
+| wallpaper64.exe | 6,847,448 | `8d25c14c6f139a964bcc031f4201785cd988c034317cf500650615a8121faa5a` |
+| scripts.js | 1,703,955 | `2682b09461600afa568ab49fef78cca96bdbc09d45c435b69f57565917a1f0be` |
+
+Run from `Sources` with these originals.
 
 ```bash
 export PIRS_ZIG=/path/to/zig
-export WE_ORIGINALS=/path/to/2.8.42/originals
-export WE_BUILD_OUTPUT="$PWD/build-runtime"
-export WE_INSTALLER_BUILD="$PWD/build-installer"
+export WE_ORIGINALS=/path/to/2.9.50/originals
+export WE_BUILD_OUTPUT="$PWD/build-runtime29"
+export WE_INSTALLER_BUILD="$PWD/build-installer29"
 export WE_TEST_CATALOG="$WE_BUILD_OUTPUT"
 python3 tools/build_runtime.py
 python3 tools/build_installer.py --preview "$WE_TEST_CATALOG"
+node --test tests/startup.test.cjs tests/manual-selection.test.cjs
+python3 tests/test_we29_native.py
+python3 tests/test_we29_dll.py
+python3 tests/test_we29_installer.py
+python3 tests/test_installer_gui.py
+python3 tests/test_we29_gui.py
+```
+
+The self-contained result is `build-installer29/PlaylistResumeSetup-test.exe`.
+The preview data includes v1.0.1 so the installer can recognize retained DLLs
+and receipts. The published catalogues, root installer and ZIPs stay unchanged.
+
+The first field report in `patches/observed.json` contains a different UI file
+of 1,703,648 bytes. The diagnostic command `python3 tools/engine_probe.py DIR`
+compares only against that earlier report. The offline HTML comparison recognizes
+both revisions. Only the exact set above is eligible for the 2.9.50 test build.
+
+### Regression build for 2.8.42
+
+Repeat the build with the three pinned 2.8.42 originals and separate output
+directories. After the two Python build commands, use the following checks.
+
+```bash
 node --test tests/*.test.cjs
 python3 tests/test_startup_native.py
 python3 tests/test_r04_native.py
@@ -39,24 +72,6 @@ python3 tests/test_engine_update.py
 python3 tests/test_installer_gui.py
 ```
 
-This creates `build-installer/PlaylistResumeSetup-test.exe`. The two test
-catalogues are isolated under `build-runtime`. The builder archives v1.0.1
-there so the test installer can recognize an existing installation. The setup
-at the repository root and the files under `Sources/patches` stay unchanged.
-
-### Checking the reported update
-
-`python3 tools/engine_probe.py /path/to/wallpaper_engine` compares the two
-executables and UI script against the reported 2.9.0.50 fingerprints by length
-and SHA-256. It also accepts a folder with all three files side by side.
-A match identifies only the reported build. It grants no write access.
-The installer reads the diagnostic data compiled from `patches/observed.json`.
-Refresh the header after changing those observations with
-`python3 tools/engine_probe.py --header`.
-
-To support a new engine build, validate the actual binaries, selector data
-layout, settings parser, UI template and program flow against that build.
-Update the pinned recipes, rerun the tests and verify on Windows before release.
 Keep all manufacturer files private.
 
 ## Build with the published v1.0.1 catalogue
@@ -83,10 +98,9 @@ runtime DLLs, individual intermediate manifests and combined catalogues.
 Never include the original or patched manufacturer EXEs or UI bundle in a
 source distribution.
 
-The runtime builder uses two implementation modules: `build_r02.py` supplies the
-native selector/UI foundation and `build_r04.py` adds persistent checkpoints and
-explicit playlist-row selection. They are build dependencies of the current
-runtime, rather than installers applied in sequence.
+The 2.8.42 adapter uses `build_r02.py` and `build_r04.py`. The 2.9.50
+adapter in `build_we29.py` shares their PE writer and DLL build logic. Its
+selector, playlist group layout, saved settings and UI callbacks are version-specific.
 
 ## Adding a future release
 

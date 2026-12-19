@@ -1,7 +1,8 @@
-"""Generate an isolated test catalogue from the pinned 2.8.42 runtime."""
+"""Generate an isolated test catalogue from a complete, pinned runtime."""
 from copy import deepcopy
 import json
 import build_r04
+import build_we29
 from patch_catalog import PATCHES, load_catalog
 
 TEST_VERSION = '1.1.0-test'
@@ -20,7 +21,15 @@ def main():
     legacy['releases'].append(dict(version=current['version'], compatibility_id=10,
                                    preview=False, files=deepcopy(current['files']),
                                    receipt=catalog['receipt']))
-    build_r04.main()
+    base = build_r04.previous
+    actual = {name:base.sha((base.INPUT / name).read_bytes()) for name in build_we29.PINS}
+    if actual == build_we29.PINS:
+        current['engine_version'] = build_we29.ENGINE
+        build_we29.main()
+    elif actual == base.PINNED_SHA:
+        build_r04.main()
+    else:
+        raise ValueError('Expected a complete set of pinned originals. SHA-256: ' + str(actual))
     current['version'] = TEST_VERSION
     current['files'] = []
     for name in NAMES:
