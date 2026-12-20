@@ -2,6 +2,7 @@
  * allocation, process checks and log output. All payloads are compiled in. */
 #include "installer_core.h"
 #include "target.h"
+#include "installer_language.h"
 #include "observed.h"
 #define MAX_JOBS 16
 #define MAX_DATA (64u*1024u*1024u)
@@ -115,7 +116,7 @@ static int read_inventory(const PrFS *fs,Inventory *i,PrStatus *status){
             if(digest(b,m->patched_size,m->patched_hash)){i->matched[n]=m;break;}
         }
         if(!i->matched[n]){
-            if(n==2 && string_equal(PR_ENGINE_VERSION,OBSERVED_ENGINE)){
+            if(n==2 && (string_equal(PR_ENGINE_VERSION,OBSERVED_ENGINE) || pr_current[2]->receipt.size)){
                 text(status->label,sizeof status->label,"Abweichende scripts.js");
                 text(status->detail,sizeof status->detail,"Beide EXE-Dateien passen. Bitte die aktuelle ui/dist/scripts/scripts.js prüfen.");
                 return 0;
@@ -126,6 +127,18 @@ static int read_inventory(const PrFS *fs,Inventory *i,PrStatus *status){
     }
     PrSpan receipt={pr_receipt,pr_receipt_size};int current_receipt=receipt_matches(i->files+7,receipt);
     int known_receipt=!i->files[7].exists||current_receipt;
+    /* A known receipt from a different locale is repairable, but it does
+     * not certify the currently installed script. */
+    if(pr_current[2]->receipt.size){
+        current_receipt=0;
+        for(size_t k=0;k<pr_known_count;k++){
+            const PrManifest *m=pr_known[k];
+            if(m->release==1 && m->receipt.size && receipt_matches(i->files+7,m->receipt)){
+                known_receipt=1;
+                if(i->matched[2]==m)current_receipt=1;
+            }
+        }
+    }
     for(size_t r=0;r<pr_legacy_release_count;r++)
         if(receipt_matches(i->files+7,pr_legacy_releases[r].receipt))known_receipt=1;
     if(!known_receipt){
@@ -137,7 +150,10 @@ static int read_inventory(const PrFS *fs,Inventory *i,PrStatus *status){
     for(unsigned n=0;n<7;n++)if(!i->original[n])modified=1;
     status->can_restore=modified;
     int current=1;
-    for(unsigned n=0;n<5;n++)if(!digest(i->files+n,pr_current[n]->patched_size,pr_current[n]->patched_hash))current=0;
+    for(unsigned n=0;n<5;n++){
+        if(n==2 && i->matched[n] && i->matched[n]->receipt.size && i->matched[n]->release==1)continue;
+        if(i->matched[n]!=pr_current[n])current=0;
+    }
     if(i->files[5].exists||i->files[6].exists)current=0;
     if(current&&current_receipt){
         status->version=1;text(status->label,sizeof status->label,"Installiert – v");
@@ -245,6 +261,23 @@ static int stage(const PrFS *fs,const char *path,const PrBuffer *b,char output[1
 }
 
 int pr_run(const PrFS *fs,int action){
+    return pr_run_language(fs,action,PR_GERMAN);
+}
+
+int pr_run_language(const PrFS *fs,int action,unsigned language){
+    if(language>=PR_LANGUAGE_COUNT)return 1;
+    const PrManifest *ui=pr_current[2];
+    PrSpan target_receipt={pr_receipt,pr_receipt_size};
+    if(ui->receipt.size){
+        size_t k=0;
+        for(;k<pr_known_count;k++){
+            const PrManifest *m=pr_known[k];
+            if(m->release==1 && m->receipt.size && m->language==language){
+                ui=m;target_receipt=m->receipt;break;
+            }
+        }
+        if(k==pr_known_count)return 1;
+    }
     Inventory inventory;PrStatus status;PrBuffer originals[3]={{0}},empty={0};int result=1;
     if(action!=1&&action!=2)return 1;
     Plan *p=pr_alloc(sizeof *p);if(!p){message(fs,"Nicht genügend Arbeitsspeicher.",0);return 1;}zero(p,sizeof *p);
@@ -260,7 +293,7 @@ int pr_run(const PrFS *fs,int action){
         PrBuffer after={0};
         if(action==1){
             PrBuffer *original=i<3?originals+i:&empty;
-            if(!pr_transform(original,pr_current[i],1,&after)){message(fs,"Ungültige Patchdaten: ",pr_paths[i]);goto finish;}
+            if(!pr_transform(original,i==2?ui:pr_current[i],1,&after)){message(fs,"Ungültige Patchdaten: ",pr_paths[i]);goto finish;}
         }else if(i<3&&!clone(&after,originals[i].data,originals[i].size))goto finish;
         if(!add(p,pr_paths[i],inventory.files[i],after,0,action==1?(i>=3?0:2):(i<3?0:1)))goto finish;
     }
@@ -269,7 +302,7 @@ int pr_run(const PrFS *fs,int action){
         if(!migrate_pair(fs,p,"bin/pi-playlist-resume-r03.bin","bin/playlist-resume.bin",1)||
            !migrate_pair(fs,p,"bin/pi-playlist-resume-r03.log","bin/playlist-resume.log",0))goto finish;
     }
-    PrBuffer receipt={0};if(action==1&&!clone(&receipt,pr_receipt,pr_receipt_size))goto finish;
+    PrBuffer receipt={0};if(action==1&&!clone(&receipt,target_receipt.data,target_receipt.size))goto finish;
     if(!add(p,RECEIPT,inventory.files[7],receipt,0,4))goto finish;
     if(!p->count){message(fs,action==1?PR_TITLE " ist bereits vollständig installiert.":"Die Originaldateien sind bereits vorhanden.",0);result=0;goto finish;}
     if(!fs->stopped(fs->context)){message(fs,"Wallpaper Engine läuft noch. Bitte über das Taskleistensymbol vollständig beenden und erneut versuchen.",0);goto finish;}

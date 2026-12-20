@@ -14,14 +14,14 @@
 #define MSG_LOG (WM_APP+1)
 #define MSG_DONE (WM_APP+2)
 static HWND window,directory,browse,refresh,install,restore,close_button,status_label,detail_label,log_box;
-static HWND introduction,folder_group,folder_help,default_hint,status_group,log_label,footer,language_box;
+static HWND introduction,folder_group,folder_help,default_hint,status_group,log_label,footer,language_box,language_label;
 static HINSTANCE instance;static HFONT font;static int dpi=96,busy,root_valid;
 static PrWindows *platform;static PrStatus current_status;static PrLanguage language;
 static WCHAR input[PR_PATH_CAP],default_path[PR_PATH_CAP],line[PR_PATH_CAP];
 static const WCHAR CLASS_NAME[]=L"PlaylistResumeSetupWindow";
 static const char INTRODUCTION[]=PR_INTRO;
 static const char FOLDER_HELP[]="Bitte den Ordner auswählen, in dem wallpaper32.exe und wallpaper64.exe liegen.\r\nDen Ordner wallpaper_engine wählen – nicht bin oder den Steam-Hauptordner.";
-static const char FOOTER[]="Die benötigten Playlist-Einstellungen stehen in README.md.";
+static const char FOOTER[]="Die gewählte Sprache gilt nach der Installation auch für den Playlist-Button und sein Einstellungsfenster.";
 typedef struct LogEntry {struct LogEntry *next;DWORD error_code;int system_error;char text[];} LogEntry;
 static LogEntry *log_first,*log_last;
 
@@ -41,7 +41,8 @@ static void render_entry(const LogEntry *entry){
     WCHAR *wide=localized(entry->text);if(wide){log_fragment(wide);pr_free(wide);}
     if(entry->system_error){
         WCHAR description[512];description[0]=0;
-        DWORD lang=language==PR_GERMAN?MAKELANGID(LANG_GERMAN,SUBLANG_GERMAN):MAKELANGID(LANG_ENGLISH,SUBLANG_ENGLISH_US);
+        static const DWORD languages[PR_LANGUAGE_COUNT]={0x0407,0x0409,0x0411,0x0804,0x0415,0x0419};
+        DWORD lang=languages[language];
         DWORD flags=FORMAT_MESSAGE_FROM_SYSTEM|FORMAT_MESSAGE_IGNORE_INSERTS;
         if(!FormatMessageW(flags,0,entry->error_code,lang,description,512,0))
             FormatMessageW(flags,0,entry->error_code,0,description,512,0);
@@ -93,6 +94,7 @@ static void default_text(void){
     pr_wappend(line,PR_PATH_CAP,default_path);SetWindowTextW(default_hint,line);
 }
 static void apply_language(void){
+    set_text(language_label,"Sprache");
     set_text(introduction,INTRODUCTION);set_text(folder_group,"Wallpaper-Engine-Ordner");set_text(folder_help,FOLDER_HELP);
     set_text(browse,"Durchsuchen …");default_text();set_text(status_group,"Installationsstatus");set_text(refresh,"Status prüfen");
     set_text(install,"Installieren");set_text(restore,"Original wiederherstellen");set_text(close_button,"Schließen");
@@ -105,7 +107,7 @@ static void lock_controls(int locked){
     HMENU menu=GetSystemMenu(window,FALSE);if(menu)EnableMenuItem(menu,SC_CLOSE,MF_BYCOMMAND|(locked?MF_GRAYED:MF_ENABLED));
 }
 static DWORD WINAPI work(void *argument){
-    PrFS fs=pr_win_fs(platform);int result=pr_run(&fs,(int)(INT_PTR)argument);
+    PrFS fs=pr_win_fs(platform);int result=pr_run_language(&fs,(int)(INT_PTR)argument,language);
     platform->logger=0;platform->error_logger=0;PostMessageW(window,MSG_DONE,(WPARAM)result,0);return 0;
 }
 static void start_action(int action){
@@ -137,7 +139,7 @@ static LRESULT CALLBACK procedure(HWND h,UINT message,WPARAM w,LPARAM l){
     case WM_COMMAND:
         if(LOWORD(w)==ID_DIRECTORY&&HIWORD(w)==EN_CHANGE&&!busy){SetTimer(h,1,450,0);return 0;}
         if(LOWORD(w)==ID_LANGUAGE&&HIWORD(w)==CBN_SELCHANGE){
-            if(!busy){LRESULT selected=SendMessageW(language_box,CB_GETCURSEL,0,0);if(selected==0||selected==1){language=(PrLanguage)selected;apply_language();}}return 0;
+            if(!busy){LRESULT selected=SendMessageW(language_box,CB_GETCURSEL,0,0);if(selected>=0&&selected<PR_LANGUAGE_COUNT){language=(PrLanguage)selected;apply_language();}}return 0;
         }
         if(HIWORD(w)==BN_CLICKED){
             if(LOWORD(w)==ID_BROWSE&&!busy)choose_folder();
@@ -163,7 +165,13 @@ void WinMainCRTStartup(void){
     instance=GetModuleHandleW(0);language=pr_default_language(GetUserDefaultUILanguage());
     HANDLE mutex=CreateMutexW(0,FALSE,L"Local\\PlaylistResumeSetup");
     if(mutex&&GetLastError()==ERROR_ALREADY_EXISTS){HWND other=FindWindowW(CLASS_NAME,0);if(other){ShowWindow(other,SW_RESTORE);SetForegroundWindow(other);}CloseHandle(mutex);ExitProcess(0);}
-    platform=pr_alloc(sizeof *platform);if(!platform){MessageBoxW(0,language==PR_GERMAN?L"Nicht genügend Arbeitsspeicher.":L"Not enough memory.",PR_WTITLE,MB_OK|MB_ICONERROR);ExitProcess(1);}
+    platform=pr_alloc(sizeof *platform);if(!platform){
+        char message[128];WCHAR wide[128];
+        if(pr_localize(language,"Nicht genügend Arbeitsspeicher.",message,sizeof message) &&
+           MultiByteToWideChar(CP_UTF8,0,message,-1,wide,128))
+            MessageBoxW(0,wide,PR_WTITLE,MB_OK|MB_ICONERROR);
+        ExitProcess(1);
+    }
     SetProcessDPIAware();HDC screen=GetDC(0);if(screen){dpi=GetDeviceCaps(screen,LOGPIXELSY);ReleaseDC(0,screen);}if(dpi<96)dpi=96;
     font=CreateFontW(-MulDiv(9,dpi,72),0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,DEFAULT_QUALITY,DEFAULT_PITCH,L"Segoe UI");
     WNDCLASSW cls;memset(&cls,0,sizeof cls);cls.lpfnWndProc=procedure;cls.hInstance=instance;cls.hCursor=LoadCursorW(0,IDC_ARROW);
@@ -178,9 +186,10 @@ void WinMainCRTStartup(void){
     window=CreateWindowExW(WS_EX_CONTROLPARENT,CLASS_NAME,PR_WTITLE,style,x,y,width,height,0,0,instance,0);
     if(!window)ExitProcess(1);
     control(L"STATIC",PR_TITLE,0,18,16,410,24,0,0);
-    control(L"STATIC","Sprache / Language",0,444,20,120,20,0,0);
-    language_box=control(L"COMBOBOX","",WS_TABSTOP|WS_VSCROLL|CBS_DROPDOWNLIST,570,16,132,90,ID_LANGUAGE,0);
-    SendMessageW(language_box,CB_ADDSTRING,0,(LPARAM)L"Deutsch");SendMessageW(language_box,CB_ADDSTRING,0,(LPARAM)L"English");
+    language_label=control(L"STATIC","Sprache",0,444,20,120,20,0,0);
+    language_box=control(L"COMBOBOX","",WS_TABSTOP|WS_VSCROLL|CBS_DROPDOWNLIST,570,16,132,180,ID_LANGUAGE,0);
+    static const WCHAR *const names[PR_LANGUAGE_COUNT]={L"Deutsch",L"English",L"日本語",L"简体中文",L"Polski",L"Русский"};
+    for(unsigned n=0;n<PR_LANGUAGE_COUNT;n++)SendMessageW(language_box,CB_ADDSTRING,0,(LPARAM)names[n]);
     SendMessageW(language_box,CB_SETCURSEL,(WPARAM)language,0);
     introduction=control(L"STATIC",INTRODUCTION,0,18,47,680,36,0,0);
     folder_group=control(L"BUTTON","Wallpaper-Engine-Ordner",BS_GROUPBOX,18,96,684,138,0,0);

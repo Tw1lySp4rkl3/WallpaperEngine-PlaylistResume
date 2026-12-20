@@ -6,6 +6,8 @@ archived release, so it remains valid when that current version becomes legacy.
 from pathlib import Path
 import hashlib,json,re
 
+# Keep this order in sync with PrLanguage in installer_language.h.
+UI_LANGUAGES=('de','en','ja','zh','pl','ru')
 PATCHES=Path(__file__).resolve().parents[1]/'patches'
 FILENAMES=('wallpaper32.exe','wallpaper64.exe','ui/dist/scripts/scripts.js',
            'PlaylistResume32.dll','PlaylistResume64.dll')
@@ -69,4 +71,22 @@ def load_catalog(directory=PATCHES):
         resolved.append(value)
     fingerprint=hashlib.sha256(''.join(m['patched_sha256'] for m in files).encode()).hexdigest()
     receipt={'project':'PlaylistResume','version':version,'engine':current['engine_version'],'payload':fingerprint}
-    return {'current':current,'legacy':resolved,'receipt':receipt,'receipt_bytes':receipt_bytes(receipt)}
+    localized = {}
+    if 'ui_languages' in current:
+        variants=current['ui_languages']
+        if set(variants)!=set(UI_LANGUAGES) or variants['de']!=files[2]:
+            raise ValueError('Invalid UI languages or default recipe')
+        hashes=set()
+        for language in UI_LANGUAGES:
+            m=variants[language]
+            for field in ('filename','kind','revision','version','original_sha256','original_size'):
+                if m[field]!=files[2][field]:raise ValueError('Mismatched UI recipe: '+language)
+            if m['patched_sha256'] in hashes:raise ValueError('Duplicate UI recipe')
+            hashes.add(m['patched_sha256'])
+            hashes_for_install=[f['patched_sha256'] for f in files]
+            hashes_for_install[2]=m['patched_sha256']
+            payload=hashlib.sha256(''.join(hashes_for_install).encode()).hexdigest()
+            localized[language]=receipt_bytes(dict(receipt,payload=payload))
+        variants['de']=files[2]
+    return {'current':current,'legacy':resolved,'receipt':receipt,'receipt_bytes':receipt_bytes(receipt),
+            'localized_receipts':localized}

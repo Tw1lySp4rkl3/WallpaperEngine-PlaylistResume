@@ -1,4 +1,4 @@
-"""Run Windows x86 and x64 PlaylistResume DLLs with 2.9.50 group storage."""
+"""Run Windows x86 and x64 PlaylistResume DLLs with 2.9 group storage."""
 import struct
 from test_r04_windows_dll import Dll, NODE, ITEMS, CACHE, TRACE
 

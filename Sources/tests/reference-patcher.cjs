@@ -15,7 +15,7 @@ function loadManifests(directory=path.join(__dirname,'../patches')) {
   const catalog=JSON.parse(fs.readFileSync(path.join(directory,'patches.json'),'utf8'));
   return FILES.map(filename=>{
     const m=catalog.files.find(m=>m.filename===filename);
-    if(!m||!['2.8.42','2.9.50'].includes(m.version)||m.version!==catalog.engine_version||m.revision!==catalog.version)throw new Error('Ungueltiges Patchpaket: '+filename);
+    if(!m||!['2.8.42','2.9.50','2.9.74'].includes(m.version)||m.version!==catalog.engine_version||m.revision!==catalog.version)throw new Error('Ungueltiges Patchpaket: '+filename);
     return m;
   });
 }

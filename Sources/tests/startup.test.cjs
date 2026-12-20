@@ -65,13 +65,17 @@ test('diagnostic report requires the whole observed set and correct file lengths
 test('file comparison separates the two 2.9 UI revisions and the private test output',
   {skip:!process.env.WE_TEST_CATALOG},()=>{
     const recipes=loadManifests(process.env.WE_TEST_CATALOG);
-    if(recipes[0].version!=='2.9.50')return;
+    if(!['2.9.50','2.9.74'].includes(recipes[0].version))return;
     const result={};
     for(const f of recipes.slice(0,3)){
       const key=path.basename(f.filename).toLowerCase();
       result[key]={state:local.classify(f.original_sha256,f.original_size,local.catalog[key])};
     }
     assert.match(local.conclusion(result),/passen zum Testinstaller/);
+    if(recipes[0].version==='2.9.74'){
+      result['scripts.js']={state:'test'};
+      assert.match(local.conclusion(result),/Button.*nicht geladen/);
+    }
     result['scripts.js']={state:'observed'};
     assert.match(local.conclusion(result),/weicht/);
     for(const f of recipes){
@@ -121,9 +125,32 @@ test('generated preview recipes apply and restore byte-for-byte, and the setting
       const reopened=modal.controller(script,c.closed,items);
       const panel=reopened.scope.resume;
       panel.open();assert.equal(panel.mode,-1);assert.equal(panel.frames[0].number,9);
-      assert.equal(panel.label.title,'After restarting');
+      assert.equal(panel.label.title,recipe.version==='2.9.74'?'Nach dem Neustart':'After restarting');
       panel.pick(5);panel.follow(true);panel.apply(true);
       assert.equal(reopened.scope.settings.resumenext,true);
       panel.open();panel.apply(false);assert.equal(reopened.scope.settings.rememberposition,false);
+    }
+  });
+
+test('installed button and dialog follow the installer language, independent of Wallpaper Engine',
+  {skip:!process.env.WE_TEST_CATALOG},()=>{
+    const bundle=JSON.parse(fs.readFileSync(path.join(process.env.WE_TEST_CATALOG,'patches.json'),'utf8'));
+    if(bundle.engine_version!=='2.9.74')return;
+    const locales=JSON.parse(read('../ui/locales.json'));
+    const original=fs.readFileSync(path.join(process.env.WE_ORIGINALS,'scripts.js'));
+    assert.deepEqual(Object.keys(bundle.ui_languages).sort(),['de','en','ja','pl','ru','zh']);
+    for(const [language,recipe] of Object.entries(bundle.ui_languages)){
+      const buffer=transform(original,recipe,'apply');
+      assert.deepEqual(transform(buffer,recipe,'restore'),original);
+      const script=buffer.toString('utf8');
+      new vm.Script(script);
+      assert.equal(local.classify(recipe.patched_sha256,buffer.length,local.catalog['scripts.js']),'test74');
+      for(const host of ['de-de','en-us','ru-ru']){
+        const c=modal.controller(script,settings,items,host);
+        const d=c.scope.resume;
+        assert.deepEqual({...d.label},locales[language]);
+        d.open();d.pick(-1);assert.equal(d.frames[0].number,9);
+        d.apply(true);assert.equal(c.scope.settings.resumestart,-1);
+      }
     }
   });

@@ -1,17 +1,22 @@
 # Testing and verification limits
 
 For the startup preview, follow [the development build steps](BUILD.md).
-The 2.9.50 tests run selection instructions from both pinned EXEs with
+The 2.9.50 and 2.9.74 tests run selection instructions from both pinned EXEs with
 controlled JSON, string, renderer and filesystem boundaries. They cover 53
 startup cases per architecture, manual selection, duplicate files, presets
 and unsupported groups. Separate tests exercise the Windows DLLs and the
 compiled installer with simulated platform calls. Installation, interrupted
 replacement, rollback and byte-exact restore use the actual pinned inputs.
 
-### Windows acceptance test for v1.1.0-test
+For 2.9.74 the suite also simulates both new EXEs with the previous patched
+script, with and without retained DLLs and a receipt. It checks all six UI
+variants, language changes, mismatched receipts and interrupted repair.
+
+### Windows acceptance test for v1.1.0-test.2
 
 1. Fully exit Wallpaper Engine. Leave the two old DLLs and receipt in place
-   if Steam replaced the original program files. Install with the test setup.
+   if Steam replaced the original program files. Select a language different
+   from the host, install and check the button and its dialog in that language.
 2. Open a sorted timer playlist with at least ten entries. Apply mode −1 and
    confirm the outer settings window. Click row 8 in the strip and wait for it
    to display. Exit via the tray, restart and expect row 9, then 10.
@@ -19,7 +24,9 @@ replacement, rollback and byte-exact restore use the actual pinned inputs.
    replay should give 1 → 2 → 8 → 9. With skip it should give 1 → 2 → 9 → 10.
 4. Test a manual click during startup, a second monitor and the last row
    wrapping to 1. Check that day/night and random playlists remain native.
-5. Exit via the tray and use the same test installer to restore the originals.
+5. Exit via the tray, choose another language in the test setup and install
+   again. Confirm the new labels, saved position and settings.
+6. Exit via the tray and use the same test installer to restore the originals.
 
 A real Windows session with Steam and live rendering is still pending.
 
@@ -55,7 +62,7 @@ return to zero. An additional generated build treats the current version as an a
 and tests its receipt, direct upgrade and restore.
 
 The GUI checks boot the real executable and invoke its window handlers in Unicorn.
-They cover system-language defaults, DE/EN switching, status/version detection,
+They cover system-language defaults, switching all six languages in the rebuilt installer, status detection,
 Unicode Steam paths, folder-picker prompts, error dialogs, worker access failures,
 translated retained logs, locked controls, DPI geometry, calling conventions and
 heap cleanup. Program-file hashes and status logic are not substituted.

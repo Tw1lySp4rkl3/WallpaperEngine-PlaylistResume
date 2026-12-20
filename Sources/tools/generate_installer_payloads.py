@@ -9,6 +9,11 @@ def main(patch_directory=None,destination=None):
     catalog=load_catalog(patch_directory) if patch_directory else load_catalog()
     files=catalog['current']['files']
     items=[(1,m) for m in files]
+    localized={}
+    for index,(language,receipt) in enumerate(catalog['localized_receipts'].items()):
+        ui=catalog['current']['ui_languages'][language]
+        localized[id(ui)]=(index,receipt)
+        if ui is not files[2]:items.append((1,ui))
     for release in catalog['legacy']:
         if 'same_as' not in release:
             items.extend((release['compatibility_id'],m) for m in release['files'])
@@ -38,6 +43,9 @@ def main(patch_directory=None,destination=None):
                     changes=name+'_changes' if changes else '0',change_count=str(len(changes)),
                     replacements=name+'_replacements' if replacements else '0',replacement_count=str(len(replacements)),
                     append=span(raw(m.get('append_hex'))),contents=span(raw(m.get('contents_hex'))))
+        if id(m) in localized:
+            language,receipt=localized[id(m)]
+            fields.update(language=str(language),receipt=span(receipt))
         definitions.append('static const PrManifest '+name+'={'+','.join('.'+k+'='+v for k,v in fields.items())+'};')
     receipt=catalog['receipt_bytes'];fingerprint=catalog['receipt']['payload']
     definitions.append('const unsigned char pr_receipt[]={'+','.join(str(b) for b in receipt)+'};')

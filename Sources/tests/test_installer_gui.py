@@ -199,21 +199,31 @@ class Gui:
                 assert x+w<=720*self.dpi//96 and y+h<=564*self.dpi//96,(child,self.dpi)
 
 def main():
+    def saved(g,name,number):return next(x for x in g.snapshots[name]['controls'].values() if x['id']==number)
     results=[]
-    for dpi,language_id,install_label in [(96,0x0407,'Installieren'),(144,0x0409,'Install'),(96,0x0807,'Installieren'),(96,0x040c,'Install')]:
+    for dpi,language_id,install_label in [(96,0x0407,'Installieren'),(144,0x0409,'Install'),(96,0x0807,'Installieren'),(96,0x040c,'Install'),
+                                          (96,0x0411,'インストール'),(96,0x0804,'安装'),
+                                          (144,0x0415,'Zainstaluj'),(96,0x0419,'Установить')]:
         g=Gui(steam=None,dpi=dpi,language_id=language_id);seconds=g.run();g.validate_layout();assert g.exit==0
         assert not g.by_id(103)['enabled'] and not g.by_id(104)['enabled']
         assert g.by_id(100)['text']=='C:\\Program Files (x86)\\Steam\\steamapps\\common\\wallpaper_engine'
         assert any(x['text']==f'PlaylistResume v{VERSION}' for x in g.controls.values())
         assert g.by_id(103)['text']==install_label
-        assert g.by_id(106)['items']==['Deutsch','English']
-        assert g.by_id(106)['selection']==(0 if language_id&0x3ff==7 else 1)
+        assert g.by_id(106)['items']==['Deutsch','English','日本語','简体中文','Polski','Русский']
+        assert g.by_id(106)['selection']=={7:0,17:2,4:3,21:4,25:5}.get(language_id&0x3ff,1)
         results.append({'case':'display-language default, standard path and disabled buttons','language_id':language_id,'dpi':dpi,'passed':True,'seconds':seconds})
+    events=[]
+    for index in (2,3,4,5,0):
+        events.extend([{'kind':'language','index':index},{'kind':'snapshot','name':str(index)}])
+    g=Gui(steam=None,events=events);seconds=g.run();g.validate_layout();assert g.exit==0
+    for i,close in [(2,'閉じる'),(3,'关闭'),(4,'Zamknij'),(5,'Закрыть'),(0,'Schließen')]:
+        assert saved(g,str(i),105)['text']==close
+    assert len({s['reads'] for s in g.snapshots.values()})==1
+    results.append({'case':'live JA / ZH / PL / RU / DE switch','passed':True,'seconds':seconds})
     events=[{'kind':'snapshot','name':'de'},{'kind':'click','id':101},{'kind':'language','index':1},
             {'kind':'snapshot','name':'en'},{'kind':'click','id':101},{'kind':'done','result':1},
             {'kind':'language','index':0},{'kind':'done','result':2},{'kind':'snapshot','name':'de_again'}]
     g=Gui(steam=None,events=events);seconds=g.run();g.validate_layout()
-    def saved(g,name,number):return next(x for x in g.snapshots[name]['controls'].values() if x['id']==number)
     assert saved(g,'de',103)['text']=='Installieren' and saved(g,'en',103)['text']=='Install'
     assert saved(g,'en',101)['text']=='Browse …' and saved(g,'en',102)['text']=='Check status'
     assert saved(g,'en',104)['text']=='Restore original' and saved(g,'en',105)['text']=='Close'
@@ -226,7 +236,7 @@ def main():
     assert any(x.startswith('Default location: C:\\') for x in english_text)
     assert any(x.startswith('Complete installer') for x in english_text)
     assert any(x.startswith('Select the folder containing') for x in english_text)
-    assert any(x.startswith('See README.md') for x in english_text)
+    assert any(x.startswith('Click Install to apply') for x in english_text)
     results.append({'case':'live DE / EN / DE switch; controls, status, folder picker, dialogs; no file rereads','passed':True,'seconds':seconds})
     steam='C:\\Program Files (x86)\\Steam';root='G:\\Steam 日本語\\steamapps\\common\\wallpaper_engine'
     files={steam+'\\steamapps\\libraryfolders.vdf':('"libraryfolders" { "1" { "path" "G:\\\\Steam 日本語" } }').encode()}
@@ -295,6 +305,6 @@ def main():
     results.append({'case':'actual worker access-error path, language lock, live retranslation of retained log and Windows error code, heap cleanup','passed':True,'seconds':seconds})
     print('worker and translated log passed',seconds,flush=True)
     (OUT/'INSTALLER-GUI-RESULTS.json').write_text(json.dumps({'passed':True,'cases':results,
-        'scope':'Actual compiled x86 Windows GUI and event handlers with substituted Win32 APIs. DE/EN selection, OS-language default, status, dialogs, folder-picker text, worker access error, retained log retranslation, control locks, Unicode paths, DPI geometry, stdcall and heap cleanup. No real Windows rendering or mouse interaction.'},indent=2)+'\n')
+        'scope':'Actual compiled x86 Windows GUI and event handlers with substituted Win32 APIs. DE/EN/JA/ZH/PL/RU selection, OS-language default, status, dialogs, folder-picker text, worker access error, retained log retranslation, control locks, Unicode paths, DPI geometry, stdcall and heap cleanup. No real Windows rendering or mouse interaction.'},indent=2)+'\n')
     print(json.dumps(results,indent=2))
 if __name__=='__main__':main()

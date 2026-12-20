@@ -6,7 +6,7 @@ const originals=process.env.WE_ORIGINALS||path.resolve(__dirname,'../upload');
 const manifest=loadManifests(process.env.WE_TEST_CATALOG).find(m=>m.kind==='text');
 const script=transform(fs.readFileSync(path.join(originals,'scripts.js')),manifest,'apply').toString('utf8');
 
-const we29=manifest.version==='2.9.50';
+const we29=['2.9.50','2.9.74'].includes(manifest.version);
 function browser(settings={},options={}) {
   const wallpapers=Array.from({length:10},(_,i)=>({file:'WP_'+String(i+1).padStart(5,'0'),title:'Wallpaper '+(i+1),status:'installed',type:'Scene'}));
   const playlist={name:'Test playlist',settings:{mode:'timer',order:'sorted',beginfirst:true,rememberposition:true,...settings},items:wallpapers.map(w=>({wallpaper:w}))};

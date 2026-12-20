@@ -3,7 +3,7 @@ from pathlib import Path
 import hashlib,json,os,subprocess,sys,shutil
 import argparse,re
 import pefile
-from patch_catalog import PATCHES, load_catalog
+from patch_catalog import PATCHES, UI_LANGUAGES, load_catalog
 from engine_probe import observation, header
 ROOT=Path(__file__).resolve().parents[1]
 OUT=Path(os.environ.get('WE_INSTALLER_BUILD',ROOT/'build'));OUT.mkdir(parents=True,exist_ok=True)
@@ -17,9 +17,9 @@ def main(preview=None):
     target=catalog['engine_version']
     if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+',target):
         raise ValueError('Invalid engine version')
-    if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+(?:-test)?',version):
+    if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+(?:-test(?:\.[0-9]+)?)?',version):
         raise ValueError('Invalid build version')
-    if bool(preview)!=version.endswith('-test'):
+    if bool(preview)!=('-test' in version):
         raise ValueError('Preview and release catalogues must be kept separate')
     if (ROOT/'installer/observed.h').read_text(encoding='utf-8')!=header(observation()):
         raise ValueError('Refresh the diagnostic header with engine_probe.py --header')
@@ -72,7 +72,8 @@ def main(preview=None):
     assert not any(s.Characteristics&0x20000000 and s.Characteristics&0x80000000 for s in p.sections)
     assert p.VS_FIXEDFILEINFO[0].FileVersionMS==(major<<16 | minor) and p.VS_FIXEDFILEINFO[0].FileVersionLS==(patch<<16)
     report={'filename':dest.name,'project_version':version,'engine_version':target,'architecture':'x86 (also runs on x64 Windows)',
-            'installer_languages':['de','en'],'default_language':'German for German Windows display languages, otherwise English',
+            'installer_languages':list(UI_LANGUAGES),'default_language':'Windows UI language, fallback English',
+            'playlist_languages':list(catalog.get('ui_languages',{})),
             'size':len(data),'sha256':hashlib.sha256(data).hexdigest(),'subsystem':'Windows GUI',
             'imports':[i.dll.decode() for i in p.DIRECTORY_ENTRY_IMPORT],
             'runtime_payload':'Test build' if preview else 'Published catalogue'}

@@ -18,6 +18,9 @@ class Builder29(BuilderR04):
     engine = ENGINE
     manager64 = 0x6452b0
     manager32 = 0x947f60
+    lookup32 = 0x46eba0
+    boolean32 = 0x46e1c0
+    erase32 = 0x46fa10
 
     def settings(self):
         # The byte immediately following the flags now belongs to day/night.
@@ -32,7 +35,7 @@ class Builder29(BuilderR04):
         p, off, obj, result = ('r14', 0x58, 'rbx', 'rax') if wide else ('edi', 0x34, 'ebx', 'eax')
         flags = f'[{p}+{off}]'
         option = f'[{p}+{off+5}]'
-        boolean = 'mov rcx, rax\n call 0x140089190' if wide else 'mov ecx, eax\n call 0x46e1c0'
+        boolean = 'mov rcx, rax\n call 0x140089190' if wide else f'mov ecx, eax\n call {self.boolean32}'
 
         def lookup(start, end, key, length):
             if wide:
@@ -45,7 +48,7 @@ class Builder29(BuilderR04):
             return f'''mov ecx, ebx
                 push {key+length}
                 push {key}
-                call 0x46eba0
+                call {self.lookup32}
                 test eax, eax
                 jz done'''
 
@@ -208,7 +211,7 @@ class Builder29(BuilderR04):
                 push 56
                 push {self.manual_key}
                 push esp
-                call 0x46fa10
+                call {self.erase32}
                 add esp, 8
                 pop eax
               done:
@@ -231,7 +234,7 @@ class Builder29(BuilderR04):
                 jne done
                 push {self.manual_key+14}
                 push {self.manual_key}
-                call 0x46eba0
+                call {self.lookup32}
                 test eax, eax
                 jz done
                 movzx ecx, byte ptr [eax+8]
@@ -311,7 +314,22 @@ class Builder29(BuilderR04):
         self.finish_image()
 
 
-def build_ui():
+class Builder74(Builder29):
+    engine = '2.9.74'  # PE version 2.9.0.74
+    pins = {
+        'wallpaper32.exe': '00e95f8b5c63329296d39beaa0d4bd06dc0ce905e3c0576ef5b8562e40b2f28a',
+        'wallpaper64.exe': 'e5260200ee4ff67bc5b9e4fddacbba52b63c4184f57e21439c2933b4101c236e',
+        # Confirmed by reversing the retained 2.9.50 UI patch byte for byte.
+        'scripts.js': PINS['scripts.js'],
+    }
+    manager64 = 0x6472b0
+    manager32 = 0x948f60
+    lookup32 = 0x46eb90
+    boolean32 = 0x46e1b0
+    erase32 = 0x46fa00
+
+
+def build_ui(engine=ENGINE, labels=None, save=True):
     original = (base.INPUT / 'scripts.js').read_bytes()
     if base.sha(original) != PINS['scripts.js']:
         raise ValueError('Unknown original: scripts.js')
@@ -326,16 +344,26 @@ def build_ui():
         script = script.replace(before, after, 1)
 
     ui = ROOT / 'ui'
+    dialog = (ui/'startup-dialog.js').read_text(encoding='utf-8')
+    source = 'resumeTranslate.use()'
+    if labels is not None:
+        # Keep the older preview and the standalone demo byte-compatible.
+        # The installed modal gets one fixed locale, independent of the host.
+        start = dialog.index('    var de =')
+        dialog = dialog[:start] + dialog[dialog.index('    var count =', start):]
+        start = dialog.index('        label:de ?')
+        dialog = dialog[:start] + '        label:language' + dialog[dialog.index('\n    };', start):]
+        source = json.dumps(labels, ensure_ascii=False, separators=(',', ':'))
     replace('videosequence:!1,updateonpause:!1}}function be()',
             'videosequence:!1,updateonpause:!1,rememberposition:!1}}function be()')
     replace('"utils","data",function(t,e,i,n,a,r,o,s){i.orderOptions=',
             '"utils","data","$translate",function(t,e,i,n,a,r,o,s,resumeTranslate){'
             + (ui/'startup.js').read_text(encoding='utf-8')
-            + (ui/'startup-dialog.js').read_text(encoding='utf-8')
+            + dialog
             + 'i.orderOptions=')
     replace('i.settings=angular.copy(s.settings),i.settings.delay=',
             'i.settings=angular.copy(s.settings),i.settings.rememberposition=i.settings.rememberposition===true,'
-            'resumeDialog(i,s.items,resumeTranslate.use(),e,typeof document==="undefined"?null:document),'
+            'resumeDialog(i,s.items,' + source + ',e,typeof document==="undefined"?null:document),'
             'i.resumeEnabled=function(){return i.settings.mode==="timer"&&i.settings.order==="sorted"'
             '&&i.settings.beginfirst&&i.settings.rememberposition},i.settings.delay=')
     replace('i.settings.beginfirst&&(i.settings.playintro=!i.settings.playintro)},',
@@ -371,15 +399,24 @@ def build_ui():
         assert restored.count(change['after']) == 1
         restored = restored.replace(change['after'], change['before'], 1)
     assert restored.encode('utf-8') == original
-    (OUT/'scripts.js').write_bytes(data)
-    recipe = dict(filename='ui/dist/scripts/scripts.js', kind='text', version=ENGINE,
+    recipe = dict(filename='ui/dist/scripts/scripts.js', kind='text', version=engine,
                   original_sha256=base.sha(original), patched_sha256=base.sha(data),
                   original_size=len(original), patched_size=len(data), replacements=edits)
-    (OUT/'scripts.patch.json').write_text(json.dumps(recipe, ensure_ascii=False, indent=2)+'\n', encoding='utf-8')
+    if save:
+        (OUT/'scripts.js').write_bytes(data)
+        (OUT/'scripts.patch.json').write_text(json.dumps(recipe, ensure_ascii=False, indent=2)+'\n', encoding='utf-8')
+    return recipe
 
 
-def main():
-    build_dlls(ENGINE)
+def main(builder=Builder29):
+    build_dlls(builder.engine)
     for bits in (32, 64):
-        Builder29(bits).build()
-    build_ui()
+        builder(bits).build()
+    if builder is Builder29:
+        build_ui()
+        return
+    locales = json.loads((ROOT/'ui/locales.json').read_text(encoding='utf-8'))
+    for lang, labels in locales.items():
+        if labels.keys() != locales['de'].keys() or not all(isinstance(s, str) and s.strip() for s in labels.values()):
+            raise ValueError('Incomplete startup translation: ' + lang)
+    return {lang: build_ui(builder.engine, labels, save=lang == 'de') for lang, labels in locales.items()}

@@ -1,11 +1,12 @@
-"""Install/restore on an in-memory Steam folder using the 2.9.50 input files."""
+"""Install/restore on an in-memory Steam folder using the 2.9 input files."""
+import ctypes as c
 import hashlib
 import os
 from pathlib import Path
 import unittest
 
 from test_engine_update import temporary_engine, observation
-from test_installer_core import Disk, CATALOG, ORIGINALS, load_catalog
+from test_installer_core import Disk, CATALOG, ORIGINALS, load_catalog, apply
 
 
 class Upgrade(unittest.TestCase):
@@ -13,9 +14,11 @@ class Upgrade(unittest.TestCase):
     def setUpClass(cls):
         directory = Path(os.environ['WE_TEST_CATALOG'])
         cls.catalog = load_catalog(directory)
-        assert cls.catalog['receipt']['engine'] == '2.9.50'
-        cls.context = temporary_engine(observation(), directory, '2.9.50')
+        cls.version = cls.catalog['receipt']['engine']
+        assert cls.version in ('2.9.50', '2.9.74')
+        cls.context = temporary_engine(observation(), directory, cls.version)
         cls.engine = cls.context.__enter__()
+        cls.engine.pr_run_language.argtypes = [*cls.engine.pr_run.argtypes, c.c_uint]
 
     @classmethod
     def tearDownClass(cls):
@@ -45,12 +48,69 @@ class Upgrade(unittest.TestCase):
                     data = disk.files[file['filename']]
                     self.assertEqual(hashlib.sha256(data).hexdigest(), file['patched_sha256'])
                 for path, data in ORIGINALS.items():
-                    self.assertEqual(disk.files['playlist-resume-backup/2.9.50/'+path], data)
+                    self.assertEqual(disk.files['playlist-resume-backup/'+self.version+'/'+path], data)
                 self.assertEqual(disk.files['bin/playlist-resume-install.json'], self.catalog['receipt_bytes'])
                 self.assertEqual(disk.run(2), 0, disk.logs)
                 self.assertEqual(disk.runtime(), self.disk().runtime())
                 self.assertEqual(disk.files['playlist-resume-backup/wallpaper32.exe'], b'backup of 2.8.42')
                 disk.assert_no_temps(self)
+
+    def retained(self):
+        if self.version != '2.9.74':
+            self.skipTest('2.9.74 migration test')
+        disk = self.disk()
+        previous = next(x for x in self.catalog['legacy'] if x['version'] == '1.1.0-test')
+        for f in previous['files'][2:]:
+            name = f['filename']
+            disk.files[name] = apply(ORIGINALS.get(name), f)
+        disk.files['bin/playlist-resume-install.json'] = previous['receipt_bytes']
+        return disk
+
+    def test_retained_ui_and_language_changes(self):
+        disk = self.retained()
+        receipt = 'bin/playlist-resume-install.json'
+        script = 'ui/dist/scripts/scripts.js'
+        self.assertEqual(hashlib.sha256(disk.files[script]).hexdigest(),
+                         'f02814cbc8c8cce3ce7c995b6e94773b1fbd18e39b5c26a302f339f37830bb73')
+        self.assertEqual(disk.status().version, 6)
+        for index, language in enumerate(('de','en','ja','zh','pl','ru')):
+            with self.subTest(language=language):
+                run = self.engine.pr_run_language
+                self.assertEqual(run(c.byref(disk.fs), 1, index), 0, disk.logs)
+                self.assertEqual(disk.status().version, 1)
+                m = self.catalog['current']['ui_languages'][language]
+                self.assertEqual(disk.files[script], apply(ORIGINALS[script], m))
+                self.assertEqual(disk.files[receipt], self.catalog['localized_receipts'][language])
+                self.assertEqual(disk.files['bin/playlist-resume.bin'], b'keep position')
+                self.assertEqual(disk.files['config.json'], b'keep settings')
+                before = disk.files.copy()
+                self.assertEqual(run(c.byref(disk.fs), 1, index), 0)
+                self.assertEqual(disk.files, before)
+        self.assertNotEqual(run(c.byref(disk.fs), 1, 6), 0)
+        self.assertEqual(disk.files, before)
+        disk.files[receipt] = self.catalog['receipt_bytes']
+        self.assertEqual(disk.status().version, 6)
+        self.assertEqual(disk.run(2), 0, disk.logs)
+        self.assertEqual(disk.runtime(), self.disk().runtime())
+        disk.assert_no_temps(self)
+
+    def test_retained_ui_without_receipt_or_dlls(self):
+        disk = self.retained()
+        for path in ('PlaylistResume32.dll','PlaylistResume64.dll','bin/playlist-resume-install.json'):
+            del disk.files[path]
+        self.assertEqual(disk.run(), 0, disk.logs)
+        self.assertEqual(disk.status().version, 1)
+        self.assertEqual(disk.run(2), 0, disk.logs)
+        self.assertEqual(disk.runtime(), self.disk().runtime())
+
+    def test_interrupted_repair(self):
+        disk = self.retained()
+        before = disk.runtime()
+        disk.fail_rename = 4
+        self.assertNotEqual(disk.run(), 0)
+        self.assertTrue(disk.failed)
+        self.assertEqual(disk.runtime(), before)
+        disk.assert_no_temps(self)
 
     def test_refuse_mixed_files(self):
         for path in [*ORIGINALS, 'PlaylistResume32.dll', 'bin/playlist-resume-install.json']:

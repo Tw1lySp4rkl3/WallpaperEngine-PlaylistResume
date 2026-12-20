@@ -1,6 +1,16 @@
 # Changelog
 
-## v1.1.0-test · Windows verification pending
+## v1.1.0-test.2 · Windows verification pending
+
+- Support the verified Wallpaper Engine 2.9.74 Steam executables and the
+  known UI base. Repair installations that retained the 2.9.50 preview UI.
+- Offer German, English, Japanese, Simplified Chinese, Polish and Russian.
+  Install applies the chosen language to the playlist button and its dialog.
+- Recognize each translated UI and its matching installation receipt.
+  Restore the original files without removing playlist positions.
+- Identify the retained button after a Steam update in the offline file checker.
+
+## v1.1.0-test · Wallpaper Engine 2.9.50
 
 - Add a separate build for the pinned Wallpaper Engine 2.9.50 Steam files.
 - Select the next wallpaper with −1, replay with 0 or start with up to five

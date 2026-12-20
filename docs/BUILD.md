@@ -15,11 +15,30 @@ These are development dependencies. End users only need the supplied installer.
 
 ## Startup preview on this branch
 
-The **1.1.0-test** builder selects one complete set of originals by SHA-256.
+The preview builder selects one complete set of originals by SHA-256.
 Keep a copy of the files in their own input directory. Use separate output
 directories for each build. The two archived releases still target **2.8.42**.
 
-### Test build for Wallpaper Engine 2.9.50
+### Test build for Wallpaper Engine 2.9.74
+
+Use these files for **1.1.0-test.2**. The two Steam EXEs report file version
+2.9.0.74. The updated installation retained the previous patched script
+(SHA-256 `f02814cbc8c8cce3ce7c995b6e94773b1fbd18e39b5c26a302f339f37830bb73`).
+Reversing the previous patch yielded the exact UI base below. A separate clean
+Steam installation of 2.9.74 has yet to be verified. Other scripts are rejected.
+
+| File | Bytes | SHA-256 |
+| --- | ---: | --- |
+| wallpaper32.exe | 5,708,248 | `00e95f8b5c63329296d39beaa0d4bd06dc0ce905e3c0576ef5b8562e40b2f28a` |
+| wallpaper64.exe | 6,850,520 | `e5260200ee4ff67bc5b9e4fddacbba52b63c4184f57e21439c2933b4101c236e` |
+| scripts.js | 1,703,955 | `2682b09461600afa568ab49fef78cca96bdbc09d45c435b69f57565917a1f0be` |
+
+For development, place the three original files side by side. The installer
+itself recognizes the retained preview script, DLLs and receipt using
+`patches/preview-2.9.50.json`. It restores the script in memory before applying
+the selected UI language. A previous installer is unnecessary.
+
+### Older preview for Wallpaper Engine 2.9.50
 
 The Steam EXEs report file version 2.9.0.50. Copy these three original files
 side by side, taking the UI file from `ui/dist/scripts/`.
@@ -30,11 +49,14 @@ side by side, taking the UI file from `ui/dist/scripts/`.
 | wallpaper64.exe | 6,847,448 | `8d25c14c6f139a964bcc031f4201785cd988c034317cf500650615a8121faa5a` |
 | scripts.js | 1,703,955 | `2682b09461600afa568ab49fef78cca96bdbc09d45c435b69f57565917a1f0be` |
 
-Run from `Sources` with these originals.
+### Build and check either 2.9 preview
+
+Run from `Sources`. For the earlier preview, use the 2.9.50 input directory
+and separate output directories.
 
 ```bash
 export PIRS_ZIG=/path/to/zig
-export WE_ORIGINALS=/path/to/2.9.50/originals
+export WE_ORIGINALS=/path/to/2.9.74/originals
 export WE_BUILD_OUTPUT="$PWD/build-runtime29"
 export WE_INSTALLER_BUILD="$PWD/build-installer29"
 export WE_TEST_CATALOG="$WE_BUILD_OUTPUT"
@@ -98,8 +120,8 @@ runtime DLLs, individual intermediate manifests and combined catalogues.
 Never include the original or patched manufacturer EXEs or UI bundle in a
 source distribution.
 
-The 2.8.42 adapter uses `build_r02.py` and `build_r04.py`. The 2.9.50
-adapter in `build_we29.py` shares their PE writer and DLL build logic. Its
+The 2.8.42 adapter uses `build_r02.py` and `build_r04.py`. The 2.9.50 and 2.9.74
+adapters in `build_we29.py` share the PE writer and DLL build logic. The
 selector, playlist group layout, saved settings and UI callbacks are version-specific.
 
 ## Adding a future release
@@ -110,7 +132,7 @@ Before replacing current patch data, preserve that release in **the same
 1. Copy its version and full `files` list from the previous `patches.json` into a
    new legacy release record. Give it an unused `compatibility_id` and set
    `preview` to `false` for a public release. IDs 1 and 6 are reserved for current
-   and partial installations; the existing previews use 2–5.
+   and partial installations. The development builder also uses IDs 10 and 11.
 2. Include its installation `receipt`, as returned by
    `tools/patch_catalog.py`'s `load_catalog()['receipt']` for that old release.
    The receipt contains the old project version, engine version and payload
@@ -120,7 +142,10 @@ Before replacing current patch data, preserve that release in **the same
    the R04 alias refers to version 1.0 and continues to resolve when 1.0 is archived.
 4. Update the installer title, Windows version resources and release text for the
    new project version. The catalogue does not automatically rewrite GUI resources.
-5. Rebuild and test recognition, direct upgrade and restore for the archived
+5. When archiving a localized build, preserve **every** script hash and its
+   matching receipt. The original single-receipt archive format alone only
+   covers one language. Test migration from each locale before shipping.
+6. Rebuild and test recognition, direct upgrade and restore for the archived
    version. Run the installer and runtime checks described in [TESTING.md](TESTING.md).
 
 `test_archived_v1_receipt_upgrade_and_restore` simulates this with v1.0 archived

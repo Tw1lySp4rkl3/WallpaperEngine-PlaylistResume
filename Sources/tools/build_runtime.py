@@ -23,19 +23,27 @@ def main():
                                    receipt=catalog['receipt']))
     base = build_r04.previous
     actual = {name:base.sha((base.INPUT / name).read_bytes()) for name in build_we29.PINS}
-    if actual == build_we29.PINS:
+    version = TEST_VERSION
+    if actual == build_we29.Builder74.pins:
+        version = '1.1.0-test.2'
+        current['engine_version'] = build_we29.Builder74.engine
+        legacy['releases'].append(json.loads((PATCHES/'preview-2.9.50.json').read_text(encoding='utf-8')))
+        current['ui_languages'] = build_we29.main(build_we29.Builder74)
+        for recipe in current['ui_languages'].values():
+            recipe['revision'] = version
+    elif actual == build_we29.PINS:
         current['engine_version'] = build_we29.ENGINE
         build_we29.main()
     elif actual == base.PINNED_SHA:
         build_r04.main()
     else:
         raise ValueError('Expected a complete set of pinned originals. SHA-256: ' + str(actual))
-    current['version'] = TEST_VERSION
+    current['version'] = version
     current['files'] = []
     for name in NAMES:
         path = out / name
         recipe = json.loads(path.read_text(encoding='utf-8'))
-        recipe['revision'] = TEST_VERSION
+        recipe['revision'] = version
         current['files'].append(recipe)
         path.write_text(json.dumps(recipe, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     for name, data in [('patches.json', current), ('legacy.json', legacy)]:

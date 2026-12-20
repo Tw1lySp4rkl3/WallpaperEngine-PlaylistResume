@@ -33,7 +33,9 @@ def build_dlls(engine='2.8.42'):
         dest=OUT/f'PlaylistResume{bits}.dll'
         args=[zig,'cc','-target',target,'-isystem',str(headers),'-shared','-O2','-ffreestanding',
               '-fno-builtin','-fno-stack-protector','-nostdlib','-Wl,--entry,'+entry]
-        if engine=='2.9.50':args+=['-DPIRS_WE29']
+        if engine in ('2.9.50','2.9.74'):args+=['-DPIRS_WE29']
+        # Keep a per-build debug identifier out of the installation fingerprint.
+        if engine=='2.9.74':args+=['-s']
         if bits==32:args+=['-mstackrealign']
         args+=['-o',str(dest),str(SOURCE/'resume_core.c'),str(SOURCE/'resume_win.c'),'-lkernel32']
         subprocess.run(args,check=True)

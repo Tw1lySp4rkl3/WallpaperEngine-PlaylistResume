@@ -1,4 +1,4 @@
-"""Execute the 2.9.50 UI adapters, parser, group lookup and sorted selector.
+"""Execute the 2.9 UI adapters, parser, group lookup and sorted selector.
 Only ownership, I/O, renderer and the JSON object API are simulated.
 """
 import json
@@ -37,6 +37,7 @@ class Engine29(Engine):
             self.string(items+i*self.desc, path)
             self.string(items+i*self.desc+self.preset_offset, preset)
         recipe = json.loads((OUT/f'wallpaper{self.bits}.patch.json').read_text())
+        self.updated = recipe['version'] == '2.9.74'
         self.code = [(h['code_rva'], h['code_rva']+h['code_size']) for h in recipe['hooks']]
 
     @property
@@ -94,14 +95,14 @@ class Engine29(Engine):
         arg = lambda i:self.rp(sp+self.ptr*(i+1))
         cx = self.reg('rcx' if wide else 'ecx')
         dx = self.reg('rdx') if wide else arg(0)
-        if a == (0x89ee0 if wide else 0x6eba0):
+        if a == (0x89ee0 if wide else 0x6eb90 if self.updated else 0x6eba0):
             assert cx == native.JSON_OBJECT
             end = self.reg('r8') if wide else arg(1)
             key = self.read(dx, end-dx).decode()
             values = self.settings if self.phase == 'settings' else self.request_payload
             self.json_value(values.get(key))
             return self.ret(native.JSON_VALUE if key in values else 0, 0 if wide else 8)
-        if a == (0x89190 if wide else 0x6e1c0):
+        if a == (0x89190 if wide else 0x6e1b0 if self.updated else 0x6e1c0):
             return self.ret(self.rp(cx))
         if a == (0x6bcf0 if wide else 0x56900):
             self.write(cx, self.read(dx, self.desc))
@@ -119,7 +120,7 @@ class Engine29(Engine):
             self.write(cx+8, b'\x07')
             self.wp(cx, native.JSON_OBJECT+0x500)
             return self.ret(cx, 0 if wide else 4)
-        if a == (0x8b710 if wide else 0x6fa10):
+        if a == (0x8b710 if wide else 0x6fa00 if self.updated else 0x6fa10):
             assert cx == native.JSON_OBJECT+0x500
             key = self.read(self.rp(dx), self.r32(dx+self.ptr)>>2).decode()
             self.persisted_payload.pop(key, None)
@@ -128,7 +129,8 @@ class Engine29(Engine):
             assert dx == NODE+(0x30 if wide else 0x20)
             return self.ret(0, 0 if wide else 8)
         if a == (0x6adf0 if wide else 0x55d50):
-            assert cx == self.base+(0x6452b0 if wide else 0x547f60)
+            manager = (0x6472b0, 0x548f60) if self.updated else (0x6452b0, 0x547f60)
+            assert cx == self.base+manager[0 if wide else 1]
             assert dx == NODE+(0x10 if wide else 8)
             assert (self.reg('r8') if wide else arg(1)) == 1
             assert (self.reg('r9') if wide else arg(2)) == 0

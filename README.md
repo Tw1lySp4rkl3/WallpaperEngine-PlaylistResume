@@ -1,13 +1,14 @@
 # PlaylistResume · Startup options / Startverhalten
 
-> **v1.1.0-test · Wallpaper Engine 2.9.50 (Steam, file version 2.9.0.50)**
-> The test source targets the exact 2.9.50 files listed in [BUILD.md](docs/BUILD.md).
-> Windows testing is pending. The installer in the repository root and both ZIPs
-> under `downloads` still belong to the stable **2.8.42** releases.
+> **v1.1.0-test.2 · Wallpaper Engine 2.9.74 (Steam, file version 2.9.0.74)**
 >
-> Die Testversion für **2.9.50** wartet auf den Praxistest unter Windows.
-> Die EXE im Hauptverzeichnis und die ZIPs unter `downloads` gehören zu **2.8.42**.
-> Für den Test brauchst du den separat bereitgestellten Installer **v1.1.0-test**.
+> Use the separate test installer for the [verified files](docs/BUILD.md).
+> Live playback on Windows still needs testing. The installer in the repository
+> root and the ZIPs under `downloads` belong to **2.8.42**.
+>
+> Für **2.9.74** brauchst du den separaten Testinstaller **v1.1.0-test.2**.
+> Der Wiedergabetest unter Windows steht aus. Die EXE im Hauptverzeichnis
+> und die ZIPs unter `downloads` gehören zu **2.8.42**.
 
 [Interaktive Vorschau herunterladen](https://raw.githubusercontent.com/Tw1lySp4rkl3/WallpaperEngine-PlaylistResume/test/we-2.9.50-startup/docs/PlaylistResume-Test.html)
 · [Build and test instructions](docs/BUILD.md)
@@ -21,18 +22,27 @@ lokal und ändert deine Installation nicht.
 
 ### Testing on Windows / Test unter Windows
 
-Exit Wallpaper Engine in the system tray. Run the test setup and select the
-`wallpaper_engine` folder. Choose **Install** even if it offers a repair after
-a Steam update. Leave known v1.0.1 DLLs in place. In a sorted timer playlist,
-choose **Configure startup …**, select a mode, apply it and save the playlist
-settings. Day/night and random playback keep their native behavior.
+Steam can replace both EXEs while leaving the playlist button in place.
+Exit Wallpaper Engine via its tray icon. Leave the existing files in place.
+In the test setup, choose your language and the `wallpaper_engine` folder.
+Click **Install** to apply the language to the button and dialog, including
+when setup offers a repair. Repeat to change languages later. This affects
+only PlaylistResume. Open a sorted timer playlist, choose **Configure startup …**,
+apply a mode and confirm the playlist settings.
 
-Beende Wallpaper Engine über das Symbol neben der Uhr. Öffne das Testsetup,
-wähle den Ordner `wallpaper_engine` und klicke auf **Installieren**.
-„Reparatur möglich“ ist bei übrig gebliebenen DLLs von v1.0.1 normal.
-Öffne die Einstellungen einer zeitgesteuerten, sortierten Playlist.
-Wähle **Startverhalten konfigurieren …**, dann **Übernehmen** und bestätige
-auch das Einstellungsfenster. Zufallswiedergabe und Tag/Nacht bleiben unverändert.
+Nach dem Steam-Update kann der Button noch sichtbar sein, obwohl die EXEs
+den Mod nicht mehr laden. Beende Wallpaper Engine über das Symbol neben der Uhr.
+Lass die vorhandenen Dateien liegen. Wähle im Testsetup die Sprache und den
+Ordner `wallpaper_engine`. Klicke auch bei „Reparatur möglich“ auf **Installieren**.
+So kannst du die Sprache von Button und Dialog später erneut ändern.
+Wallpaper Engine behält seine eigene Sprache. Öffne eine zeitgesteuerte,
+sortierte Playlist. Wähle **Startverhalten konfigurieren …**, klicke auf
+**Übernehmen** und bestätige die Playlist-Einstellungen.
+
+**Deutsch · English · 日本語 · 简体中文 · Polski · Русский**
+
+Random and day/night playlists keep their native behavior.
+Zufallswiedergabe und Tag/Nacht bleiben unverändert.
 
 ### Last shown / Zuletzt lief · 8
 

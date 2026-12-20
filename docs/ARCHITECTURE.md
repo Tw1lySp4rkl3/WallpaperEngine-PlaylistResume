@@ -22,7 +22,7 @@ starts at 1. If the final startup row is itself the target, the next change
 continues to the following row. A manual selection ends startup immediately.
 Temporary startup rows never replace an existing saved checkpoint.
 
-## Wallpaper Engine 2.9.50
+## Wallpaper Engine 2.9.50 and 2.9.74
 
 The engine stores progress in a group vector. For an enabled, sorted timer
 playlist the runtime accepts exactly one ordinary group with ID zero. It checks
@@ -37,13 +37,25 @@ into the logical flags described above. Native flags are written one byte at a
 time so the adjacent day/night fields remain intact. A UI request is removed
 from the configuration copy before the live selection executes.
 
+The 2.9.74 executables use different addresses for the playlist manager and
+three x86 JSON operations. The builder selects the adapter by all three input
+hashes and checks the original instruction bytes before editing.
+
 ## Installer
 
 `Sources/installer/installer_gui.c` creates a standard Win32 window with version,
 directory selection, installed status, install, restore and log controls.
-`installer_language.c` provides German/English text. Language changes redraw the
+`installer_language.c` translates the installer into German, English, Japanese,
+Simplified Chinese, Polish and Russian. Language changes redraw the
 cached status and existing log without rereading or modifying the engine files.
 Windows error codes are retained separately for localized descriptions.
+
+The 2.9.74 preview uses `ui/locales.json` for the playlist button and dialog.
+Each language has a reversible script recipe and a receipt covering the
+corresponding five files. Install selects one recipe. The UI keeps that language
+even if Wallpaper Engine changes languages. Restore uses the detected script,
+regardless of the current installer selection. A receipt from another known
+language triggers repair. Unknown files or receipts block writes.
 
 The Windows adapter handles Unicode paths, Steam registry/library discovery,
 process enumeration and file operations. It checks the installer's own directory,
