@@ -11,20 +11,20 @@ const R01_HASHES=new Set(['e79fb3f5f6ba6c284bf8edc36ecc3e036a13984b9a93c9fd70111
 const R02_HASHES=new Set(['d2e02e1086e269d8bd3c6a01ba1626e6c6b81bf0c82418b0a8a4008aff457617','ef6091130540f7d5be20b5f0f97273cf44e61ca6e8e389b0ac3ef5fe8df50e4f']);
 const hash=data=>crypto.createHash('sha256').update(data).digest('hex');
 
-function loadManifests(directory=path.join(__dirname,'../patches')) {
+function loadManifests(directory=path.join(__dirname,'../patches/2.8.42')) {
   const catalog=JSON.parse(fs.readFileSync(path.join(directory,'patches.json'),'utf8'));
   return FILES.map(filename=>{
     const m=catalog.files.find(m=>m.filename===filename);
-    if(!m||m.version!=='2.8.42'||m.revision!==catalog.version)throw new Error('Ungueltiges Patchpaket: '+filename);
+    if(!m||!['2.8.42','2.9.50','2.9.74'].includes(m.version)||m.version!==catalog.engine_version||m.revision!==catalog.version)throw new Error('Ungueltiges Patchpaket: '+filename);
     return m;
   });
 }
 function loadLegacy() {
-  const releases=JSON.parse(fs.readFileSync(path.join(__dirname,'../patches/legacy.json'),'utf8')).releases;
+  const releases=JSON.parse(fs.readFileSync(path.join(__dirname,'../patches/2.8.42/legacy.json'),'utf8')).releases;
   return FILES.slice(0,3).map(filename=>releases.find(r=>r.version==='R02').files.find(m=>m.filename===filename));
 }
 function loadR03() {
-  return JSON.parse(fs.readFileSync(path.join(__dirname,'../patches/legacy.json'),'utf8')).releases.find(r=>r.version==='R03').files;
+  return JSON.parse(fs.readFileSync(path.join(__dirname,'../patches/2.8.42/legacy.json'),'utf8')).releases.find(r=>r.version==='R03').files;
 }
 function classify(data,m) {
   if(data===null)return m.kind==='new'?'absent':'unknown';

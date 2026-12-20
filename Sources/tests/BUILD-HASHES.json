@@ -1,26 +1,52 @@
 {
-  "version": "2.8.42",
-  "revision": "1.0.1",
+  "version": "2.9.74",
+  "revision": "1.1.0",
   "files": {
     "wallpaper32.exe": {
-      "size": 4306432,
-      "sha256": "28e0fc93473747ae4882770fbf35cccca044c893d767503b791fab27d8773cd4"
+      "size": 5710336,
+      "sha256": "ebf6b43c18c9ce43f57e4e6d32ab66f066a49eadff9bf606b7e0f032d707b31b"
     },
     "wallpaper64.exe": {
-      "size": 5362688,
-      "sha256": "4a319d94b6a2dac8ac75a9856cc2d2ee991aab3b6f67770516b18d5781a9617b"
+      "size": 6853120,
+      "sha256": "5f2bcd9eabb9613f191568d71f4ba944824f9617366326a2980e5d0db610fa6f"
     },
     "ui/dist/scripts/scripts.js": {
-      "size": 1248016,
-      "sha256": "c8413686a752693e20ad845f631ef8b01bb06bca739db42f0e82f7a4caec1085"
+      "size": 1714603,
+      "sha256": "0d93759a19aa227bbc55fa2832fbfb91c0f90967483dc239c6c9839b1112f74d"
     },
     "PlaylistResume32.dll": {
-      "size": 12800,
-      "sha256": "f8ba6171f077eb7a13b91049bdb475aa1775203e2d3a05aefe9bac5d6d2190f0"
+      "size": 11776,
+      "sha256": "a122969abe589973599282fdc866c52015724736ec3fa9293b40a422b72e09bd"
     },
     "PlaylistResume64.dll": {
       "size": 12800,
-      "sha256": "5719f351653eabeaa78433b255600103064a5e98affb56fbf130ef6ddaf56b4f"
+      "sha256": "600a71002fab196df4048ab29884c85c8f6b51d4b2f94bdbb06ce622cfafb62b"
+    }
+  },
+  "localized_scripts": {
+    "de": {
+      "size": 1714603,
+      "sha256": "0d93759a19aa227bbc55fa2832fbfb91c0f90967483dc239c6c9839b1112f74d"
+    },
+    "en": {
+      "size": 1714545,
+      "sha256": "d0322b97e891b01ef0f4e7d5557982af5248d7166212df60aaad7ee6d5a3abfb"
+    },
+    "ja": {
+      "size": 1714636,
+      "sha256": "8c0f4a2369c5361b0fd232c7ed1dcce0f4d686daef5edee105d6a171a0aaf63e"
+    },
+    "zh": {
+      "size": 1714622,
+      "sha256": "10e890888fb6d33d4ec8887a0f92082c5683c66b92759106492d91bd763f61a2"
+    },
+    "pl": {
+      "size": 1714667,
+      "sha256": "6f37fcddadd67599e575f9b48d9231502f587c57f702714888e0a068f241de83"
+    },
+    "ru": {
+      "size": 1714954,
+      "sha256": "202ee812023cab13afd67796f6caba3943994a456ad9173c6f539fc949ed0e5e"
     }
   }
 }

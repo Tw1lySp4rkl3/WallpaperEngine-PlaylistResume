@@ -3,9 +3,10 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const {loadManifests,transform}=require('./reference-patcher.cjs');
 const originals=process.env.WE_ORIGINALS||path.resolve(__dirname,'../upload');
-const manifest=loadManifests().find(m=>m.kind==='text');
+const manifest=loadManifests(process.env.WE_TEST_CATALOG).find(m=>m.kind==='text');
 const script=transform(fs.readFileSync(path.join(originals,'scripts.js')),manifest,'apply').toString('utf8');
 
+const we29=['2.9.50','2.9.74'].includes(manifest.version);
 function browser(settings={},options={}) {
   const wallpapers=Array.from({length:10},(_,i)=>({file:'WP_'+String(i+1).padStart(5,'0'),title:'Wallpaper '+(i+1),status:'installed',type:'Scene'}));
   const playlist={name:'Test playlist',settings:{mode:'timer',order:'sorted',beginfirst:true,rememberposition:true,...settings},items:wallpapers.map(w=>({wallpaper:w}))};
@@ -18,8 +19,20 @@ function browser(settings={},options={}) {
   const F={callDeferred:(...args)=>{calls.push(structuredClone(args));return Promise.resolve();}};
   const context=vm.createContext({V,angular,F,O:{when:()=>Promise.resolve()},N:[],xt:0,fe:false,m:()=>{},
     l:e=>ordinary.push(e),Xe:()=>Promise.resolve(),console:{error:e=>errors.push(e)}});
-  const serializer=script.slice(script.indexOf('function resumePlaylistSettings(e){'),script.indexOf('function Ne(e){'));
-  const callbacks=script.slice(script.indexOf('function applyResumePlaylistEntry(e,c){'),script.indexOf(';var St=[]',script.indexOf('function applyResumePlaylistEntry(e,c){'))+1);
+  let serializer,callbacks;
+  if(we29) {
+    Object.assign(context,{D:V,L:F,R:context.O,c:context.l,j:()=>true,b:fn=>fn()});
+    angular.forEach=(items,fn)=>items.forEach(fn);
+    const start=script.indexOf('var qe,Ne={daytimeend:');
+    serializer=script.slice(start,script.indexOf('function Qe(e)',start))+
+      script.slice(script.indexOf('function st(t,i){return angular.forEach(Ke,',start),script.indexOf('function ct(e){var i={settings:resumeSettings(',start));
+    // Include the real preceding comma expression to catch helper name scope errors.
+    const handler=script.indexOf('D.callbackWallpaperSelectionRectangle=function(e,t)');
+    callbacks=script.slice(handler,script.indexOf(';var zt=[]',handler)+1);
+  } else {
+    serializer=script.slice(script.indexOf('function resumePlaylistSettings(e){'),script.indexOf('function Ne(e){'));
+    callbacks=script.slice(script.indexOf('function applyResumePlaylistEntry(e,c){'),script.indexOf(';var St=[]',script.indexOf('function applyResumePlaylistEntry(e,c){'))+1);
+  }
   assert.ok(callbacks.endsWith('};'));
   vm.runInContext(serializer+callbacks,context);
   const settle=async()=>{for(let i=0;i<24;i++)await Promise.resolve();};
@@ -27,6 +40,11 @@ function browser(settings={},options={}) {
 }
 
 test('only the playlist strip passes an explicit row selection',()=>{
+  if(we29){
+    assert.equal(script.split('b.callbackPlaylistEntrySelected(t)').length,2);
+    assert.ok(script.includes('D.callbackWallpaperSelected=function(e,resumeSelection)'));
+    return;
+  }
   assert.equal((script.match(/ng-click="callbackPlaylistEntrySelected\(entry,\$index\)"/g)||[]).length,1);
   assert.equal((script.match(/ng-click="callbackWallpaperSelected\(entry.wallpaper\)"/g)||[]).length,0);
   assert.ok(script.includes('V.callbackWallpaperSelected=function(e,resumeSelection)'));
@@ -45,7 +63,7 @@ test('real click callbacks emit one-shot positions without changing saved settin
     assert.equal(b.V.currentSelection,b.wallpapers[position-1]);
     assert.equal(b.V.wallpaperConfig.selectedwallpapers[location].file,b.wallpapers[position-1].file);
     assert.equal(Object.hasOwn(b.playlist.settings,'resumeposition'),false);
-    assert.equal(Object.hasOwn(vm.runInContext('qe(V.selectedMonitor.playlist)',b.context).settings,'resumeposition'),false);
+    assert.equal(Object.hasOwn(vm.runInContext(we29?'lt(D.selectedMonitor.playlist)':'qe(V.selectedMonitor.playlist)',b.context).settings,'resumeposition'),false);
     requests.push(payload);
   }
   const out=process.env.WE_BUILD_OUTPUT||path.resolve(__dirname,'../build');fs.mkdirSync(out,{recursive:true});
@@ -55,7 +73,7 @@ test('real click callbacks emit one-shot positions without changing saved settin
 test('loaded legacy settings drop the old saved selection without changing the input',()=>{
   const b=browser();
   b.playlist.settings.resumeposition=70;
-  const saved=vm.runInContext('qe(V.selectedMonitor.playlist)',b.context);
+  const saved=vm.runInContext(we29?'lt(D.selectedMonitor.playlist)':'qe(V.selectedMonitor.playlist)',b.context);
   assert.equal(Object.hasOwn(saved.settings,'resumeposition'),false);
   assert.equal(b.playlist.settings.resumeposition,70);
 });
@@ -73,7 +91,7 @@ test('duplicate wallpapers retain the clicked row and its preset',async()=>{
 });
 
 test('ordinary library selection and disabled or other playlist modes use the original callback',async()=>{
-  for(const settings of [{rememberposition:false},{beginfirst:false},{mode:'logon'},{order:'random'}]) {
+  for(const settings of [{rememberposition:false},{beginfirst:false},{mode:'logon'},{mode:'daynight'},{order:'random'}]) {
     const b=browser(settings);b.V.callbackPlaylistEntrySelected(b.playlist.items[1],1);await b.settle();
     assert.deepEqual(b.ordinary,[b.wallpapers[1]]);assert.equal(b.calls.length,0);
   }

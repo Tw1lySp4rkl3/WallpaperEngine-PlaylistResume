@@ -1,0 +1,21 @@
+{
+  "engine_version": "2.9.50",
+  "file_version": "2.9.0.50",
+  "files": [
+    {
+      "filename": "wallpaper32.exe",
+      "size": 5704656,
+      "sha256": "c8f4f8bca6300b8e002280b3b9455ba2e88201937e6a263be7dfc065d124cef9"
+    },
+    {
+      "filename": "wallpaper64.exe",
+      "size": 6847448,
+      "sha256": "8d25c14c6f139a964bcc031f4201785cd988c034317cf500650615a8121faa5a"
+    },
+    {
+      "filename": "ui/dist/scripts/scripts.js",
+      "size": 1703648,
+      "sha256": "0ba296b42571ff2cb78867b8e4626c32ca6ecf4436aabbccd56135fcbb174900"
+    }
+  ]
+}

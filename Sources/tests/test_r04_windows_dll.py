@@ -203,11 +203,26 @@ def main():
         assert files[CACHE][:8]==b'WPRS0001'
         assert sorted(struct.unpack_from('<I',files[CACHE],36+32*i)[0] for i in range(2))==[0,5]
         d.close()
+        # Restart from WP8 with each explicit mode, executing the built PE.
+        for mode in range(-1,6):
+            files={}
+            d=Dll(bits,files)
+            d.prepare();d.commit(1,intro=True);d.prepare();d.commit(8);d.close()
+            before=files[CACHE]
+            d=Dll(bits,files,relocated=True)
+            d.w32(NODE+d.flags_off,0x28|((mode+2)<<9))
+            for number in range(1,mode+1):
+                d.prepare();assert d.r32(NODE+d.index_off)==number-1
+                d.commit(number);assert files[CACHE]==before
+            target=9 if mode==-1 else 8
+            d.prepare();assert d.r32(NODE+d.index_off)==target-1
+            d.commit(target);assert struct.unpack_from('<I',files[CACHE],36)[0]==target-1
+            d.close()
         results[str(bits)]={'status':'passed','actual_windows_dll_executed':True,
             'checks':['export ABI','DllMain','kernel32 argument ABI','UTF-16 paths','native binary cache','CRC32','flush then rename',
                       'profile recreation','DLL-memory restart','ASLR','intro checkpoint preservation','failed rename cleanup and retry',
                       'explicit manual selection','manual WP1 during prelude','renderer mismatch preserves checkpoint',
-                      'separate monitor checkpoints','legacy state migration'],
+                      'separate monitor checkpoints','legacy state migration','startup options -1 through 5'],
             'limit':'KERNEL32 and PE loading are test substitutes. This is not a Windows OS run.'}
         print(bits,'compiled Windows DLL emulation passed',flush=True)
     (OUT/'R04-DLL-RESULTS.json').write_text(json.dumps(results,indent=2)+'\n')

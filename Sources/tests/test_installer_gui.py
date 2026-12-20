@@ -11,7 +11,9 @@ from unicorn.x86_const import UC_X86_REG_ESP,UC_X86_REG_EIP,UC_X86_REG_EAX
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
 from patch_catalog import load_catalog
-VERSION=load_catalog()['current']['version']
+PREVIEW=os.environ.get('WE_TEST_CATALOG')
+CURRENT=(load_catalog(PREVIEW) if PREVIEW else load_catalog())['current']
+VERSION=CURRENT['version']
 OUT=Path(os.environ.get('WE_INSTALLER_BUILD',ROOT/'build'))
 INPUT=Path(os.environ.get('WE_ORIGINALS',ROOT/'upload'))
 COUNTS={
@@ -37,7 +39,7 @@ def canonical(path):
 
 class Gui:
     def __init__(self,files=None,steam='C:\\Program Files (x86)\\Steam',dpi=96,message_error=False,language_id=0x0407,events=None,thread_mode=None):
-        p=pefile.PE(str(ROOT.parent/'PlaylistResumeSetup.exe'));self.p=p;self.base=p.OPTIONAL_HEADER.ImageBase
+        p=pefile.PE(str(OUT/'PlaylistResumeSetup-test.exe' if PREVIEW else ROOT.parent/'PlaylistResumeSetup.exe'));self.p=p;self.base=p.OPTIONAL_HEADER.ImageBase
         self.u=Uc(UC_ARCH_X86,UC_MODE_32);self.u.mem_map(self.base,(p.OPTIONAL_HEADER.SizeOfImage+4095)&~4095)
         self.u.mem_write(self.base,p.get_memory_mapped_image());self.u.mem_map(STACK,0x200000);self.u.mem_map(HEAP,0x8000000);self.u.mem_map(API,0x10000)
         self.u.reg_write(UC_X86_REG_ESP,STACK+0x1f0000);self.next=HEAP;self.allocations={};self.last_error=0
@@ -197,21 +199,31 @@ class Gui:
                 assert x+w<=720*self.dpi//96 and y+h<=564*self.dpi//96,(child,self.dpi)
 
 def main():
+    def saved(g,name,number):return next(x for x in g.snapshots[name]['controls'].values() if x['id']==number)
     results=[]
-    for dpi,language_id,install_label in [(96,0x0407,'Installieren'),(144,0x0409,'Install'),(96,0x0807,'Installieren'),(96,0x040c,'Install')]:
+    for dpi,language_id,install_label in [(96,0x0407,'Installieren'),(144,0x0409,'Install'),(96,0x0807,'Installieren'),(96,0x040c,'Install'),
+                                          (96,0x0411,'インストール'),(96,0x0804,'安装'),
+                                          (144,0x0415,'Zainstaluj'),(96,0x0419,'Установить')]:
         g=Gui(steam=None,dpi=dpi,language_id=language_id);seconds=g.run();g.validate_layout();assert g.exit==0
         assert not g.by_id(103)['enabled'] and not g.by_id(104)['enabled']
         assert g.by_id(100)['text']=='C:\\Program Files (x86)\\Steam\\steamapps\\common\\wallpaper_engine'
         assert any(x['text']==f'PlaylistResume v{VERSION}' for x in g.controls.values())
         assert g.by_id(103)['text']==install_label
-        assert g.by_id(106)['items']==['Deutsch','English']
-        assert g.by_id(106)['selection']==(0 if language_id&0x3ff==7 else 1)
+        assert g.by_id(106)['items']==['Deutsch','English','日本語','简体中文','Polski','Русский']
+        assert g.by_id(106)['selection']=={7:0,17:2,4:3,21:4,25:5}.get(language_id&0x3ff,1)
         results.append({'case':'display-language default, standard path and disabled buttons','language_id':language_id,'dpi':dpi,'passed':True,'seconds':seconds})
+    events=[]
+    for index in (2,3,4,5,0):
+        events.extend([{'kind':'language','index':index},{'kind':'snapshot','name':str(index)}])
+    g=Gui(steam=None,events=events);seconds=g.run();g.validate_layout();assert g.exit==0
+    for i,close in [(2,'閉じる'),(3,'关闭'),(4,'Zamknij'),(5,'Закрыть'),(0,'Schließen')]:
+        assert saved(g,str(i),105)['text']==close
+    assert len({s['reads'] for s in g.snapshots.values()})==1
+    results.append({'case':'live JA / ZH / PL / RU / DE switch','passed':True,'seconds':seconds})
     events=[{'kind':'snapshot','name':'de'},{'kind':'click','id':101},{'kind':'language','index':1},
             {'kind':'snapshot','name':'en'},{'kind':'click','id':101},{'kind':'done','result':1},
             {'kind':'language','index':0},{'kind':'done','result':2},{'kind':'snapshot','name':'de_again'}]
     g=Gui(steam=None,events=events);seconds=g.run();g.validate_layout()
-    def saved(g,name,number):return next(x for x in g.snapshots[name]['controls'].values() if x['id']==number)
     assert saved(g,'de',103)['text']=='Installieren' and saved(g,'en',103)['text']=='Install'
     assert saved(g,'en',101)['text']=='Browse …' and saved(g,'en',102)['text']=='Check status'
     assert saved(g,'en',104)['text']=='Restore original' and saved(g,'en',105)['text']=='Close'
@@ -224,7 +236,7 @@ def main():
     assert any(x.startswith('Default location: C:\\') for x in english_text)
     assert any(x.startswith('Complete installer') for x in english_text)
     assert any(x.startswith('Select the folder containing') for x in english_text)
-    assert any(x.startswith('See README.md') for x in english_text)
+    assert any(x.startswith('Click Install to apply') for x in english_text)
     results.append({'case':'live DE / EN / DE switch; controls, status, folder picker, dialogs; no file rereads','passed':True,'seconds':seconds})
     steam='C:\\Program Files (x86)\\Steam';root='G:\\Steam 日本語\\steamapps\\common\\wallpaper_engine'
     files={steam+'\\steamapps\\libraryfolders.vdf':('"libraryfolders" { "1" { "path" "G:\\\\Steam 日本語" } }').encode()}
@@ -238,7 +250,7 @@ def main():
     results.append({'case':'GetMessage error exits safely','passed':True})
     # Real pinned files go through the actual Windows read adapter, C SHA-256
     # and C status engine. No version/status or digest substitutes are used.
-    manifests=load_catalog()['current']['files']
+    manifests=CURRENT['files']
     root='C:\\Program Files (x86)\\Steam\\steamapps\\common\\wallpaper_engine'
     files={}
     for m in manifests:
@@ -258,7 +270,7 @@ def main():
         files[root+'\\'+m['filename'].replace('/','\\')]=data
     fingerprint=hashlib.sha256(''.join(m['patched_sha256'] for m in manifests).encode()).hexdigest()
     for receipt,label in [(False,'Unvollständige Installation – Reparatur möglich'),(True,f'Installiert – v{VERSION}')]:
-        if receipt:files[root+'\\bin\\playlist-resume-install.json']=json.dumps({'project':'PlaylistResume','version':VERSION,'engine':'2.8.42','payload':fingerprint},separators=(',',':')).encode()+b'\r\n'
+        if receipt:files[root+'\\bin\\playlist-resume-install.json']=json.dumps({'project':'PlaylistResume','version':VERSION,'engine':CURRENT['engine_version'],'payload':fingerprint},separators=(',',':')).encode()+b'\r\n'
         events=[{'kind':'snapshot','name':'de'},{'kind':'language','index':1},{'kind':'snapshot','name':'en'},
                 {'kind':'language','index':0},{'kind':'snapshot','name':'de_again'}]
         g=Gui(files,events=events);seconds=g.run();g.validate_layout();assert g.exit==0
@@ -293,6 +305,6 @@ def main():
     results.append({'case':'actual worker access-error path, language lock, live retranslation of retained log and Windows error code, heap cleanup','passed':True,'seconds':seconds})
     print('worker and translated log passed',seconds,flush=True)
     (OUT/'INSTALLER-GUI-RESULTS.json').write_text(json.dumps({'passed':True,'cases':results,
-        'scope':'Actual compiled x86 Windows GUI and event handlers with substituted Win32 APIs. DE/EN selection, OS-language default, status, dialogs, folder-picker text, worker access error, retained log retranslation, control locks, Unicode paths, DPI geometry, stdcall and heap cleanup. No real Windows rendering or mouse interaction.'},indent=2)+'\n')
+        'scope':'Actual compiled x86 Windows GUI and event handlers with substituted Win32 APIs. DE/EN/JA/ZH/PL/RU selection, OS-language default, status, dialogs, folder-picker text, worker access error, retained log retranslation, control locks, Unicode paths, DPI geometry, stdcall and heap cleanup. No real Windows rendering or mouse interaction.'},indent=2)+'\n')
     print(json.dumps(results,indent=2))
 if __name__=='__main__':main()

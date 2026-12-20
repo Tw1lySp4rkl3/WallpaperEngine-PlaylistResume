@@ -1,0 +1,53 @@
+<div class="row" ng-if="settings.mode == 'timer' &amp;&amp; settings.order == 'sorted'">
+  <label class="col-sm-7 control-label" for="resumeConfigure">
+    PlaylistResume · {{ settings.rememberposition &amp;&amp; settings.beginfirst ? resume.label.on : resume.label.inactive }}
+  </label>
+  <div class="col-sm-5">
+    <button class="btn btn-default" id="resumeConfigure" type="button" ng-click="resume.open()">{{resume.label.open}}</button>
+  </div>
+</div>
+<div ng-if="resume.visible" role="dialog" aria-modal="true" aria-labelledby="resumeTitle"
+     ng-keydown="$event.keyCode == 27 &amp;&amp; (resume.cancel() || $event.stopPropagation())"
+     style="position:fixed;inset:0;z-index:1060;display:flex;align-items:center;justify-content:center;background:#050914ac;padding:12px">
+  <style>
+    @keyframes prStartupFlip { from { transform:perspective(500px) rotateX(-68deg); opacity:.25 } to { transform:none; opacity:1 } }
+    @media (prefers-reduced-motion:no-preference) { .prStartupFrame { animation:prStartupFlip .25s ease-out both } }
+  </style>
+  <div style="width:100%;max-width:680px;background:#172233;color:#f5f8ff;padding:20px;border:1px solid #495871;border-radius:14px;max-height:100%;overflow:auto">
+    <h4 id="resumeTitle" style="margin:0 0 12px;color:#83f0d7">{{resume.label.title}}</h4>
+    <div style="display:flex;gap:6px" aria-hidden="true">
+      <div class="prStartupFrame" ng-repeat="frame in resume.frames track by ($index + '-' + frame.number)"
+           ng-style="{'border-color':frame.resume ? '#83f0d7' : '#405372'}"
+           style="position:relative;flex:1;min-width:0;height:74px;border-radius:7px;overflow:hidden;border:2px solid;background:#293b58">
+        <img ng-if="frame.thumb" ng-src="{{frame.thumb}}" alt="" style="width:100%;height:100%;object-fit:cover">
+        <span style="position:absolute;left:3px;bottom:3px;padding:2px 6px;border-radius:4px;background:#0b1528dd;color:white">{{frame.number}}</span>
+      </div>
+    </div>
+    <div style="margin:10px 0;text-align:center;color:#83f0d7;font-weight:bold" aria-live="polite">{{resume.caption}}</div>
+    <div style="margin:10px 0">
+      <label for="resumeStart">{{resume.label.intro}}</label>
+      <input id="resumeStart" type="range" min="-1" max="5" step="1" ng-model="resume.mode"
+             ng-change="resume.pick(resume.mode)" aria-describedby="resumeHint" style="width:100%;accent-color:#83f0d7">
+      <div style="display:flex;justify-content:space-between;margin:0 -7px">
+        <button type="button" class="btn btn-default" ng-repeat="v in resume.ticks" ng-click="resume.pick(v)"
+                ng-attr-aria-pressed="{{resume.mode == v}}" ng-class="{active:resume.mode == v}">{{v}}</button>
+      </div>
+      <small id="resumeHint" style="display:block;margin:10px 0">{{resume.label.hint}}</small>
+    </div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+      <button type="button" class="btn btn-default" ng-click="resume.follow(false)" ng-attr-aria-pressed="{{!resume.next}}" ng-class="{active:!resume.next}">{{resume.label.last}}</button>
+      <button type="button" class="btn btn-default" ng-click="resume.follow(true)" ng-attr-aria-pressed="{{resume.next}}" ng-class="{active:resume.next}">{{resume.label.next}}</button>
+    </div>
+    <div ng-if="resume.count" style="display:flex;align-items:center;gap:8px;margin:12px 0">
+      {{resume.label.example}}
+      <button type="button" class="btn btn-default" ng-attr-aria-label="{{resume.label.prev}}" ng-click="resume.move(-1)">−</button>
+      {{resume.last}}
+      <button type="button" class="btn btn-default" ng-attr-aria-label="{{resume.label.more}}" ng-click="resume.move(1)">+</button>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px">
+      <button type="button" class="btn btn-default" style="margin-right:auto" ng-click="resume.apply(false)">{{resume.label.off}}</button>
+      <button type="button" class="btn btn-default" ng-click="resume.cancel()">{{resume.label.cancel}}</button>
+      <button type="button" class="btn btn-primary" ng-click="resume.apply(true)" ng-disabled="!resume.count">{{resume.label.save}}</button>
+    </div>
+  </div>
+</div>

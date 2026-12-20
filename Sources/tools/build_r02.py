@@ -35,11 +35,15 @@ def align(value, boundary):
 
 
 class Builder:
+    pins = PINNED_SHA
+    engine = "2.8.42"
+
     def __init__(self, bits):
         self.bits = bits
         self.name = f"wallpaper{bits}.exe"
         self.original = (INPUT / self.name).read_bytes()
-        assert sha(self.original) == PINNED_SHA[self.name], 'Unknown original: ' + self.name
+        if sha(self.original) != self.pins[self.name]:
+            raise ValueError('Unknown original: ' + self.name)
         self.data = bytearray(self.original)
         self.pe = pefile.PE(data=self.original)
         self.base = self.pe.OPTIONAL_HEADER.ImageBase
@@ -47,6 +51,9 @@ class Builder:
         self.raw = align(len(self.original), self.pe.OPTIONAL_HEADER.FileAlignment)
         self.body = bytearray(b"PI-RESUME-R02\0".ljust(32, b"\0") + b"rememberposition\0")
         self.key = self.base + self.rva + 32
+        self.start_key = self.key + 17
+        self.next_key = self.start_key + 12
+        self.body.extend(b"resumestart\0resumenext\0")
         self.changes = []
         self.hooks = []
         self.runtime = []
@@ -86,16 +93,18 @@ class Builder:
         code = bytearray(self.ks.asm(asm, self.base + rva)[0])
         # New x64 string references are RIP relative; x86 immediate addresses
         # receive HIGHLOW relocations for ASLR, just like the original code.
+        keys = {0x1234: self.key, 0x5678: self.key+16, 0x6111: self.start_key,
+                0x6222: self.start_key+11, 0x6333: self.next_key, 0x6444: self.next_key+10}
         for ins in self.cs.disasm(bytes(code), self.base + rva):
             if self.bits == 64 and rip_key:
                 for op in ins.operands:
-                    if op.type == X86_OP_MEM and op.mem.base == X86_REG_RIP and op.mem.disp in (0x1234, 0x5678):
-                        target = self.key + (16 if op.mem.disp == 0x5678 else 0)
+                    if op.type == X86_OP_MEM and op.mem.base == X86_REG_RIP and op.mem.disp in keys:
+                        target = keys[op.mem.disp]
                         at = ins.address - self.base - rva + ins.disp_offset
                         struct.pack_into("<i", code, at, target - (ins.address + ins.size))
             if self.bits == 32:
                 for op in ins.operands:
-                    if op.type == X86_OP_IMM and op.imm in (self.key, self.key + 16):
+                    if op.type == X86_OP_IMM and op.imm in keys.values():
                         assert ins.mnemonic == "push" and ins.size == 5
                         self.relocs.append(ins.address - self.base + ins.imm_offset)
         self.body.extend(code)
@@ -154,7 +163,7 @@ class Builder:
         self.data.extend(appended)
         checksum = pefile.PE(data=self.data).generate_checksum()
         self.write_offset(pe.OPTIONAL_HEADER.get_field_absolute_offset("CheckSum"), struct.pack("<I", checksum), "checksum")
-        manifest = dict(filename=self.name, kind="pe", version="2.8.42", revision="R02",
+        manifest = dict(filename=self.name, kind="pe", version=self.engine, revision="R02",
                         architecture='x64' if self.bits == 64 else 'x86', original_sha256=sha(self.original), patched_sha256=sha(self.data),
                         original_size=len(self.original), patched_size=len(self.data), changes=self.changes,
                         append_hex=appended.hex(), hooks=self.hooks)
@@ -217,7 +226,39 @@ def build64():
         jne done
         test byte ptr [r14+0x3c], 8
         jz done
-        and dword ptr [r14+0x3c], 0xffffffef
+        and dword ptr [r14+0x3c], 0xffffe1ef
+        mov rcx, rbx
+        lea rdx, [rip+0x6111]
+        lea r8, [rip+0x6222]
+        call 0x140086de0
+        movzx ecx, byte ptr [rax+8]
+        sub ecx, 1
+        cmp ecx, 1
+        ja done
+        mov rax, qword ptr [rax]
+        cmp rax, -1
+        jne nonnegative
+        test ecx, ecx
+        jnz done
+        jmp encode
+      nonnegative:
+        cmp rax, 5
+        ja done
+      encode:
+        add eax, 2
+        shl eax, 9
+        or dword ptr [r14+0x3c], eax
+        mov rcx, rbx
+        lea rdx, [rip+0x6333]
+        lea r8, [rip+0x6444]
+        call 0x140086de0
+        cmp byte ptr [rax+8], 5
+        jne done
+        mov rcx, rax
+        call 0x140086300
+        test al, al
+        jz done
+        or dword ptr [r14+0x3c], 0x1000
       done:
         lea r8, [r14+0x48]
         mov rdx, rbx
@@ -377,7 +418,44 @@ def build32():
         jne done
         test byte ptr [edi+0x24], 8
         jz done
-        and dword ptr [edi+0x24], 0xffffffef
+        and dword ptr [edi+0x24], 0xffffe1ef
+        push {b.start_key+11}
+        push {b.start_key}
+        mov ecx, esi
+        call 0x4681a0
+        movzx ecx, byte ptr [eax+8]
+        sub ecx, 1
+        cmp ecx, 1
+        ja done
+        mov edx, dword ptr [eax+4]
+        mov eax, dword ptr [eax]
+        cmp eax, -1
+        jne nonnegative
+        test ecx, ecx
+        jnz done
+        cmp edx, -1
+        jne done
+        jmp encode
+      nonnegative:
+        test edx, edx
+        jnz done
+        cmp eax, 5
+        ja done
+      encode:
+        add eax, 2
+        shl eax, 9
+        or dword ptr [edi+0x24], eax
+        push {b.next_key+10}
+        push {b.next_key}
+        mov ecx, esi
+        call 0x4681a0
+        cmp byte ptr [eax+8], 5
+        jne done
+        mov ecx, eax
+        call 0x467b20
+        test al, al
+        jz done
+        or dword ptr [edi+0x24], 0x1000
       done:
         lea eax, [edi+0x30]
         push eax
@@ -538,7 +616,8 @@ def build32():
 
 def build_ui():
     original = (INPUT / "scripts.js").read_bytes()
-    assert sha(original) == PINNED_SHA['scripts.js'], 'Unknown original: scripts.js'
+    if sha(original) != PINNED_SHA['scripts.js']:
+        raise ValueError('Unknown original: scripts.js')
     s = original.decode("utf8")
     replacements = []
     def replace(before, after):
@@ -551,7 +630,7 @@ def build_ui():
     replace('a.settings=angular.copy(r.settings),a.settings.delay=',
             'a.settings=angular.copy(r.settings),a.settings.rememberposition=!0===a.settings.rememberposition,a.settings.delay=')
     replace('a.togglePlayIntro=function(){"timer"===a.settings.mode&&a.settings.beginfirst&&(a.settings.playintro=!a.settings.playintro)},',
-            'a.togglePlayIntro=function(){"timer"===a.settings.mode&&a.settings.beginfirst&&!a.settings.rememberposition&&(a.settings.playintro=!a.settings.playintro)},a.toggleRememberPosition=function(){"timer"===a.settings.mode&&"sorted"===a.settings.order&&a.settings.beginfirst&&(a.settings.rememberposition=!a.settings.rememberposition)},a.$watch("settings.rememberposition",function(e){e&&(a.settings.playintro=!1)}),')
+            'a.togglePlayIntro=function(){"timer"===a.settings.mode&&a.settings.beginfirst&&!a.settings.rememberposition&&(a.settings.playintro=!a.settings.playintro)},a.$watch("settings.rememberposition",function(e){e&&(a.settings.playintro=!1)}),')
     old = 'settings.mode != \\\'timer\\\' || !settings.beginfirst'
     # Both the label opacity and checkbox disabled expression.
     assert s.count(old) == 2
@@ -562,15 +641,18 @@ def build_ui():
     at = s.index(anchor)
     end = s.index(' </div> </div>', at) + len(' </div> </div>')
     native_row_tail = s[at:end]
-    row = (' <div class="row" ng-if="settings.mode == \\\'timer\\\'"> '
-           '<label ng-click="toggleRememberPosition()" for="inputRememberPosition" class="col-sm-7 control-label" '
-           'ng-attr-style="opacity: {{(!settings.beginfirst || settings.order != \\\'sorted\\\')?0.7:1.0}}">Playlist-Position merken</label> '
-           '<div class="col-sm-5"> <checkbox id="inputRememberPosition" '
-           'cb-disabled="!settings.beginfirst || settings.order != \\\'sorted\\\'" '
-           'cb-checked="settings.rememberposition"></checkbox> </div> </div> '
-           '<div class="row" ng-if="settings.rememberposition &amp;&amp; settings.mode == \\\'timer\\\' &amp;&amp; settings.order == \\\'sorted\\\' &amp;&amp; settings.beginfirst"> '
-           '<div class="col-sm-12"><small>Beim Start zuerst Wallpaper 1, danach das zuletzt gespielte Wallpaper. Wallpaper 1 bleibt in der Rotation.</small></div> </div>')
+    ui = ROOT / 'ui'
+    row = (ui/'startup-dialog.html').read_text(encoding='utf8')
+    # The host caches the Angular template in a single-quoted JS string.
+    row = json.dumps(row, ensure_ascii=False)[1:-1].replace(chr(39), "\\'").replace(r'\"', '"')
     replace(native_row_tail, native_row_tail + row)
+    model = (ui/'startup.js').read_text(encoding='utf8')
+    dialog = (ui/'startup-dialog.js').read_text(encoding='utf8')
+    signature = '"utils","data",function(t,e,a,i,n,o,r){a.orderOptions='
+    replace(signature, '"utils","data","$translate",function(t,e,a,i,n,o,r,resumeTranslate){'
+            + model + dialog + 'a.orderOptions=')
+    saved = 'a.settings.rememberposition=!0===a.settings.rememberposition,'
+    replace(saved, saved+'resumeDialog(a,r.items,resumeTranslate.use(),e,typeof document==="undefined"?null:document),')
     patched = s.encode("utf8")
     (OUT / "scripts.js").write_bytes(patched)
     manifest = dict(filename="ui/dist/scripts/scripts.js", kind="text", version="2.8.42", revision="R02",

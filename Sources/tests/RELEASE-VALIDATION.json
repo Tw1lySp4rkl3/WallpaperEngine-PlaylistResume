@@ -1,25 +1,29 @@
 {
-  "project_version": "1.0.1",
-  "installer_languages": [
+  "project_version": "1.1.0",
+  "engine": "2.9.74",
+  "file_version": "2.9.0.74",
+  "windows_check": "Maintainer confirmed v1.1.0-test.2 after a Steam update. The stable setup was tested with simulated Windows APIs.",
+  "original_ui": "Reversing the retained 2.9.50 preview yielded the known UI base. A separate clean Steam installation was not independently verified.",
+  "matching_runtime": "Both patched EXEs, both DLLs and six scripts match 1.1.0-test.2. The installer and receipts have a new version.",
+  "installer_tests": 7,
+  "compiled_gui_cases": 15,
+  "retained_ui_repair_enabled": true,
+  "unknown_script_rejected": true,
+  "upgrade_from_test2": [
     "de",
-    "en"
+    "en",
+    "ja",
+    "zh",
+    "pl",
+    "ru"
   ],
-  "final_installer_sha256": "afb1de4b2fa858149e0acf374b889eb5e6c7620a84e84045a2587bcf184cffbe",
-  "installer_core_tests_passed": 20,
-  "compiled_gui_checks_passed": 10,
-  "node_regression_tests_passed": 48,
-  "node_optional_snapshot_tests_skipped": 1,
-  "native_runtime_scenarios": {
-    "64": 41,
-    "32": 41
-  },
-  "windows_playback_confirmed_for": "1.0.1-test",
-  "runtime_byte_identity": {
-    "wallpaper32.exe": "28e0fc93473747ae4882770fbf35cccca044c893d767503b791fab27d8773cd4",
-    "wallpaper64.exe": "4a319d94b6a2dac8ac75a9856cc2d2ee991aab3b6f67770516b18d5781a9617b",
-    "ui/dist/scripts/scripts.js": "c8413686a752693e20ad845f631ef8b01bb06bca739db42f0e82f7a4caec1085",
-    "PlaylistResume32.dll": "f8ba6171f077eb7a13b91049bdb475aa1775203e2d3a05aefe9bac5d6d2190f0",
-    "PlaylistResume64.dll": "5719f351653eabeaa78433b255600103064a5e98affb56fbf130ef6ddaf56b4f"
-  },
-  "release_installer_gui_test_scope": "Compiled Windows GUI exercised in Unicorn with substituted Win32 APIs."
+  "javascript_tests": 15,
+  "startup_cases_per_architecture": 53,
+  "architectures": [
+    "x86",
+    "x64"
+  ],
+  "windows_dll_emulation": "passed on both architectures",
+  "installer_sha256": "d617473550161b9eb1393c7db105ab18146aa50567c0c451c22b50decbf216bf",
+  "zip_sha256": "e6185ba1d7a7a83c94def0173a86eb9a8bb2ed321cc0922aeb45f4debcbb7be7"
 }

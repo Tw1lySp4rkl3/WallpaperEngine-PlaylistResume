@@ -1,0 +1,602 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="color-scheme" content="dark">
+<title>PlaylistResume · Startfolge und Dateiprüfung</title>
+<style>
+*{box-sizing:border-box}
+:root{--back:#0c111b;--panel:#151e2c;--line:#303e50;--ink:#f3f6fc;--soft:#aab8ca;--mint:#78eed0;--blue:#a6cafe;--warm:#ffcc87;--focus:#d3fbfa;font:15px/1.5 "Segoe UI",Inter,system-ui,sans-serif;color:var(--ink);background:var(--back)}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0%,#1b2b3c70,transparent 68%)}
+button,input,textarea{font:inherit;color:inherit}
+button,.choice{display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;font-weight:600;transition:background .18s,color .18s,box-shadow .18s;border:1px solid transparent;background:transparent;border-radius:9px;padding:8px 14px;min-height:40px}
+button:hover,.choice:hover{background:#ffffff0b}
+button:active{transform:translateY(1px)}
+button:focus-visible,input:focus-visible,.choice:focus-within,textarea:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+button:disabled{opacity:.5;pointer-events:none}
+[hidden]{display:none!important}
+svg{display:block}
+h1,h2,p{margin:0}
+main{width:min(920px,94%);margin:0 auto;padding:clamp(20px,5vh,64px) 0}
+header,.title,.between,.controls,.modes,.foot,.brand,nav,.statusrow{display:flex;align-items:center;justify-content:space-between;gap:14px}
+header{margin-bottom:20px;flex-wrap:wrap}
+.brand{font-weight:680;letter-spacing:-.7px;font-size:21px;gap:10px}
+.brand svg{color:var(--mint)}
+nav{gap:4px;padding:4px;border:1px solid var(--line);border-radius:13px;background:#0b111c}
+nav button{font-size:14px;min-height:36px;color:var(--soft);padding:6px 15px}
+nav button[aria-pressed=true]{color:var(--ink);background:#253446;box-shadow:0 2px 6px #0002}
+.sheet{background:var(--panel);border:1px solid var(--line);border-radius:20px;box-shadow:0 30px 70px -35px #0009;overflow:hidden}
+.block{padding:clamp(18px,3vw,30px)}
+.title{margin-bottom:22px}
+h1{font-size:clamp(22px,3vw,29px);letter-spacing:-.8px;font-weight:650;line-height:1.28}
+h2,.label,legend{font-size:16px;letter-spacing:-.25px;font-weight:630}
+small,.small{font-size:13px;line-height:1.5;color:var(--soft)}
+p{color:var(--soft)}
+.eyebrow{display:block;color:var(--mint);font-size:11px;letter-spacing:1.7px;text-transform:uppercase;font-weight:700;margin-bottom:6px}
+.primary{color:#052e2a;background:var(--mint);border:1px solid var(--mint);font-size:14px}
+.primary:hover{background:#acffe7}
+.muted{color:var(--soft)}
+.outline{border-color:#415067;font-size:14px}
+#strip{display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));align-items:start;gap:clamp(12px,2.4vw,27px);perspective:1500px}
+.frame{min-width:0;position:relative}
+.frame:not(:last-child)::after{content:"";position:absolute;left:calc(100% + clamp(6px,1.2vw,13.5px));top:calc((100% - 28px)/2);width:6px;height:6px;border:solid #879bb7;border-width:2px 2px 0 0;transform:translate(-65%,-50%) rotate(45deg)}
+.pic{overflow:hidden;position:relative;border-radius:11px;aspect-ratio:1.54;box-shadow:0 0 0 1px #ffffff18;isolation:isolate;transform-origin:center}
+.pic svg{width:100%;height:100%}
+.flip{animation:flip .33s ease-out both}
+@keyframes flip{from{transform:rotateX(-72deg) scale(.96);opacity:.2}to{transform:none;opacity:1}}
+.number{position:absolute;background:#070c1bc2;left:9px;bottom:9px;border-radius:7px;min-width:32px;padding:2px 8px;text-align:center;border:1px solid #ffffff3d;font-size:18px;font-weight:650;font-variant-numeric:tabular-nums;color:white}
+.caption{display:block;font-size:13px;line-height:18px;margin-top:10px;color:var(--soft);font-weight:500;text-align:center}
+.intro .caption{color:var(--blue)}
+.resume .caption{color:var(--mint);font-weight:650}
+.frame.active .pic{outline:3px solid var(--mint);outline-offset:3px}
+#strip.playing .frame:not(.active) .pic{opacity:.55}
+#strip.playing .active svg{animation:pan 2s linear both}
+@keyframes pan{to{transform:scale(1.13)}}
+.options{border-block:1px solid var(--line);background:#111926;display:grid;grid-template-columns:1fr 1.15fr;gap:36px}
+fieldset{padding:0;margin:0;border:none;min-width:0}
+legend{padding:0;margin-bottom:3px}
+.bar{margin:19px 14px 0;position:relative}
+input[type=range]{display:block;margin:0 -9px;height:22px;width:calc(100% + 18px);appearance:none;cursor:pointer;background:transparent}
+input[type=range]::-webkit-slider-runnable-track{height:5px;border-radius:5px;background:linear-gradient(to right,var(--mint) 0 var(--value),#3b4a60 var(--value) 100%)}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:18px;height:18px;border:2px solid #d5fff2;border-radius:50%;background:var(--mint);box-shadow:0 2px 6px #02050880;margin-top:-6.5px}
+input[type=range]::-moz-range-track{height:5px;background:#3b4a60}
+input[type=range]::-moz-range-progress{height:5px;background:var(--mint)}
+input[type=range]::-moz-range-thumb{width:17px;height:17px;background:var(--mint);border:2px solid #d5fff2}
+.ticks{display:flex;justify-content:space-between;margin:0 -16px}
+.ticks button{min-height:29px;width:32px;font-size:14px;font-weight:600;padding:2px;color:var(--soft)}
+.ticks button[aria-pressed=true]{color:var(--mint)}
+.modes{margin-top:14px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.choice{padding:10px;border-color:#374659;gap:7px;font-weight:560;font-size:14px;line-height:1.45;text-align:center}
+.choice input{position:absolute;width:1px;opacity:0}
+.choice span{display:block}
+.choice b{display:block;font-size:17px;font-weight:650}
+.choice:has(input:checked){color:var(--mint);background:#163937;border-color:#64cdb4}
+#rule{color:#c3d1df;margin-top:10px;grid-column:1/-1}
+.sim{padding-block:19px;display:flex;align-items:center;justify-content:space-between;gap:18px}
+.stepper{display:flex;align-items:center;background:#101823;border:1px solid #36465c;border-radius:9px}
+.stepper button{min-height:36px;width:36px;padding:4px;font-size:18px}
+#last{font-variant-numeric:tabular-nums;width:45px;text-align:center;font-size:16px;font-weight:630}
+#reset{font-size:14px;font-weight:530;min-height:36px;padding:5px 8px;color:var(--soft)}
+.foot{padding:16px 3px 4px;align-items:baseline;color:#a6b6cc;gap:12px}
+.foot small:last-child{white-space:nowrap}
+#diag .title{margin-bottom:14px}
+#diag p{font-size:14px}
+code,.mono{font:13px/1.5 Consolas,monospace;color:#e3eefa;overflow-wrap:anywhere}
+#diag .actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:20px}
+#drop{border:1px dashed #516980;border-radius:12px;padding:18px;background:#101925}
+#drop.drag{outline:2px dashed var(--mint);outline-offset:3px}
+#rows{margin:14px 0}
+.statusrow{border-bottom:1px solid var(--line);padding:12px 0;flex-wrap:wrap;gap:4px 14px}
+.statusrow .sub{display:block;font-size:12px}
+.result{font-size:14px;color:var(--soft)}
+.amber{color:var(--warm)}
+.good{color:var(--mint)}
+#summary{padding:13px 15px;background:#1e2c3d;color:#d4dfef;border-radius:9px;font-size:14px}
+#notice{color:var(--warm);margin-top:9px;overflow-wrap:anywhere}
+#report{width:100%;background:#0b121d;padding:12px;font:12px/1.5 monospace;border:1px solid var(--line);border-radius:8px;resize:vertical;min-height:155px}
+#more{margin-top:14px}
+summary{cursor:pointer;color:var(--blue);font-size:14px;padding-block:6px}
+@media(max-width:700px){
+  header{margin-bottom:15px}.title{gap:8px;margin-bottom:16px}
+  .options{grid-template-columns:1fr;gap:17px}.bar{margin-top:10px}.modes{margin-top:10px}
+  .sim{flex-wrap:wrap;gap:10px}.controls{gap:8px}.controls .label{font-size:14px}
+  .pic{aspect-ratio:1.05;border-radius:8px}.number{font-size:15px;bottom:5px;left:5px;min-width:25px;padding:1px 5px}
+  .frame .caption{font-size:11px;letter-spacing:-.1px}.frame:not(:last-child)::after{width:4px;height:4px;border-width:1.5px 1.5px 0 0}
+  .foot{flex-wrap:wrap;gap:5px}.foot small:last-child{display:none}
+  .statusrow{display:block}.statusrow code{display:block}
+  #play{padding:8px 11px}.title h1{max-width:380px}
+}
+@media(max-width:565px){
+  main{padding-block:18px;width:94.5%}
+  nav{width:100%}nav button{flex:1;padding:4px}
+  .block{padding:16px}.sheet{border-radius:15px}
+  #play{min-height:35px;font-size:13px}.title h1{font-size:21px}
+  #strip[style*="5"] .caption{font-size:10px}
+  #strip[style*="5"] .pic{aspect-ratio:.77}
+  .frame .caption{margin-top:7px}.choice{padding:8px 3px;font-size:13px}
+  .stepper button{width:30px}#last{width:32px}
+  .controls{justify-content:space-between;width:100%}
+  .sim{gap:5px}.sim .small{font-size:12px}
+  #reset{padding-left:0}.foot{padding-top:12px}
+  #drop{padding:12px}
+}
+.key{display:flex;justify-content:space-between;font-size:12px;gap:4px;color:var(--soft);margin-top:5px}
+.key b{color:var(--blue)}
+#strip.many{gap:clamp(10px,2vw,20px)}
+#strip.many .frame:not(:last-child)::after{left:calc(100% + clamp(5px,1vw,10px))}
+#strip.many .pic{aspect-ratio:1.04}
+@media(max-width:600px){
+  #strip.many{gap:7px}
+  #strip.many .frame:not(:last-child)::after{display:none}
+  #strip.many .pic{aspect-ratio:.63}
+  #strip.many .number{font-size:13px;left:50%;transform:translateX(-50%);bottom:4px;padding:1px 3px;min-width:20px}
+  #strip.many .caption{font-size:10px;overflow:hidden}
+  #strip.many .intro .caption{font-size:0}
+  #strip.many .intro .caption:after{font-size:10px;content:"Start"}
+}
+@media(max-width:375px){
+  #strip.many .caption{display:none}
+  #strip.many .resume .pic{outline:2px solid var(--mint);outline-offset:1px}
+  #strip.many .intro .pic{outline:1px solid var(--blue);outline-offset:1px}
+  .key{font-size:11px}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="brand"><svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.35" stroke-linejoin="round" stroke-linecap="round"><path d="M5 10v17a4 4 0 004 4h17"/><rect x="10" y="5" width="21" height="21" rx="4"/><path d="m18 11 8 4.5-8 4.5Z" fill="currentColor" stroke="none"/></svg>PlaylistResume</div>
+<nav aria-label="Ansicht"><button id="modeDemo" aria-controls="demo" aria-pressed="true">Startfolge</button><button id="modeDiag" aria-controls="diag" aria-pressed="false">Dateien prüfen</button></nav>
+</header>
+<section class="sheet" id="demo" aria-label="Vorschau">
+<div class="block">
+<div class="title"><div><span class="eyebrow">Interaktive Vorschau</span><h1>Nach dem Neustart</h1></div>
+<button class="outline" id="play"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M3 1 15 8 3 15Z"/></svg><span>Abspielen</span></button></div>
+<div id="strip" aria-hidden="true"></div>
+<div id="spoken" aria-live="polite" style="position:absolute;clip-path:inset(100%);height:1px;overflow:hidden"></div>
+</div>
+<div class="options block">
+<fieldset>
+<legend>Wie soll die Playlist starten?</legend>
+<p class="small" id="introText">Zuerst läuft Bild 1.</p>
+<div class="bar"><input id="count" type="range" min="-1" max="5" value="1" step="1" aria-label="Startverhalten, −1 bis 5" aria-describedby="introText"><div class="ticks" id="ticks"><button type="button">−1</button><button type="button">0</button><button type="button">1</button><button type="button">2</button><button type="button">3</button><button type="button">4</button><button type="button">5</button></div></div>
+<div class="key"><span><b>−1</b> Nächstes</span><span><b>0</b> Letztes</span><span><b>1–5</b> Startbilder</span></div>
+</fieldset>
+<fieldset>
+<legend>Wo geht es weiter?</legend>
+<p class="small">Nach den Startbildern hast du die Wahl.</p>
+<div class="modes">
+<label class="choice"><input type="radio" name="resume" value="last" checked><span>Beim letzten Bild<b id="same">Bild 8</b></span></label>
+<label class="choice"><input type="radio" name="resume" value="next"><span>Beim nächsten Bild<b id="next">Bild 9</b></span></label>
+</div>
+</fieldset>
+<p class="small" id="rule" hidden></p>
+</div>
+<div class="block sim">
+<div class="controls"><div><div class="label">Zuletzt lief</div><div class="small">Beispiel mit 12 Bildern</div></div>
+<div class="stepper"><button id="back" aria-label="Vorherige Beispielposition">−</button><output id="last" aria-label="Zuletzt gezeigtes Bild">8</output><button id="forward" aria-label="Nächste Beispielposition">+</button></div></div>
+<button id="reset">Zurücksetzen</button>
+</div>
+</section>
+<section class="sheet block" id="diag" hidden aria-label="Lokaler Dateivergleich">
+<div class="title"><div><span class="eyebrow">Dateivergleich · 2.8.42, 2.9.50 und 2.9.74</span><h1>Welche Dateien sind noch gepatcht?</h1></div></div>
+<div id="drop">
+<p>Öffne über Steam den lokalen Ordner <code>wallpaper_engine</code>. Wähle dort <code>wallpaper32.exe</code> und <code>wallpaper64.exe</code> aus. Füge dann <code>ui\dist\scripts\scripts.js</code> hinzu. Du kannst die Dateien auch hierher ziehen.</p>
+<div class="actions"><button id="choose" class="primary">Dateien auswählen</button><button class="outline" id="clear" disabled>Auswahl leeren</button><input id="pick" type="file" multiple hidden></div>
+<div id="notice" role="status" hidden></div>
+</div>
+<div id="rows"></div>
+<div id="summary" role="status">Die Prüfung erfolgt lokal im Browser. Es werden nur die ausgewählten Dateien gelesen. Es wird nichts hochgeladen, ausgeführt oder verändert.</div>
+<details id="more" hidden><summary>Prüfbericht mit SHA-256 anzeigen</summary><textarea id="report" readonly spellcheck="false" aria-label="Bericht mit Prüfsummen"></textarea>
+<div class="actions"><button class="outline" id="copy">Bericht kopieren</button><span class="small" id="copied" role="status"></span></div>
+</details>
+</section>
+<div class="foot"><small id="foottext">Diese Vorschau ändert deine Playlist nicht. Die Startbilder zählen nicht als neue Position.</small><small>Offline · Keine Installation</small></div>
+</main>
+<script>
+"use strict";
+const catalog={"wallpaper32.exe":{"name":"wallpaper32.exe","orig":"daac1ea7c991207fdb6098616757e3dae393850f6862845db55d04921b6bda07","patch":"28e0fc93473747ae4882770fbf35cccca044c893d767503b791fab27d8773cd4","prev":{"e6b36d0f3b610883c184311fa10d7370493ab4deecfb1c721d711d9ef2d1033a":"1.0","c05e1bb7037ff8add67302d7211ae2a4868fa6db4d3a9a02103ef8dd55251e8f":"R03","d2e02e1086e269d8bd3c6a01ba1626e6c6b81bf0c82418b0a8a4008aff457617":"R02","e79fb3f5f6ba6c284bf8edc36ecc3e036a13984b9a93c9fd70111cc71430c08f":"R01"}},"wallpaper64.exe":{"name":"wallpaper64.exe","orig":"40e2ce021e9352324fadb3b8f72b8ba2a7ee95b71cc571d5b9f84be75cd993b0","patch":"4a319d94b6a2dac8ac75a9856cc2d2ee991aab3b6f67770516b18d5781a9617b","prev":{"c867f82a129e276985faed0abba7b0e497b5ecaca2b99e330b5d7333fc25634b":"1.0","65a7e6c1accddb551be47ac50c1195117fef4d1678bd6f1b4c0690bb43052e34":"R03","ef6091130540f7d5be20b5f0f97273cf44e61ca6e8e389b0ac3ef5fe8df50e4f":"R02","8ac79c8dfce46c52db33e6961dca61a4e30e19afcbe5290ce0cda8a0900b36bb":"R01"}},"scripts.js":{"name":"ui/dist/scripts/scripts.js","orig":"ab5a72773ceca706e5f352b0e436b19d1cc20f4b70fd4e310e30d62f80540903","patch":"c8413686a752693e20ad845f631ef8b01bb06bca739db42f0e82f7a4caec1085","prev":{"be82571f5b129d05d540ce475f5b2955e0b76a204e6e2a1cdf15461e5ab7fb90":"1.0","82047503bd58595862bfca1db76f81c28836c02fcb0c8b549def383f1008e3d5":"R02"}},"playlistresume32.dll":{"name":"PlaylistResume32.dll","orig":null,"patch":"f8ba6171f077eb7a13b91049bdb475aa1775203e2d3a05aefe9bac5d6d2190f0","prev":{"c43831abf2b3638fb579e2d61d58a21ab77784ea9c76ccef8df8a30e7f85fddd":"1.0","41511655b3c65dcc0b54a3b50bf0d41f7cbf5913e937edbfd02188631c730dd1":"checkpoint-test"}},"playlistresume64.dll":{"name":"PlaylistResume64.dll","orig":null,"patch":"5719f351653eabeaa78433b255600103064a5e98affb56fbf130ef6ddaf56b4f","prev":{"444102da9c499a01b768393286ee0876ce42e01095648dad7c7c72e76022d037":"1.0","b529dc02c8c071d10329dcf707e9fcb35f350f313e62a80c2de50c084d072fba":"checkpoint-test"}}};
+const amount=12;
+const originals74={
+  "wallpaper32.exe": [
+    5708248,
+    "00e95f8b5c63329296d39beaa0d4bd06dc0ce905e3c0576ef5b8562e40b2f28a"
+  ],
+  "wallpaper64.exe": [
+    6850520,
+    "e5260200ee4ff67bc5b9e4fddacbba52b63c4184f57e21439c2933b4101c236e"
+  ]
+};
+const patched74={
+  "wallpaper32.exe": [
+    [
+      5710336,
+      "ebf6b43c18c9ce43f57e4e6d32ab66f066a49eadff9bf606b7e0f032d707b31b"
+    ]
+  ],
+  "wallpaper64.exe": [
+    [
+      6853120,
+      "5f2bcd9eabb9613f191568d71f4ba944824f9617366326a2980e5d0db610fa6f"
+    ]
+  ],
+  "PlaylistResume32.dll": [
+    [
+      11776,
+      "a122969abe589973599282fdc866c52015724736ec3fa9293b40a422b72e09bd"
+    ]
+  ],
+  "PlaylistResume64.dll": [
+    [
+      12800,
+      "600a71002fab196df4048ab29884c85c8f6b51d4b2f94bdbb06ce622cfafb62b"
+    ]
+  ],
+  "ui/dist/scripts/scripts.js": [
+    [
+      1714603,
+      "0d93759a19aa227bbc55fa2832fbfb91c0f90967483dc239c6c9839b1112f74d"
+    ],
+    [
+      1714545,
+      "d0322b97e891b01ef0f4e7d5557982af5248d7166212df60aaad7ee6d5a3abfb"
+    ],
+    [
+      1714636,
+      "8c0f4a2369c5361b0fd232c7ed1dcce0f4d686daef5edee105d6a171a0aaf63e"
+    ],
+    [
+      1714622,
+      "10e890888fb6d33d4ec8887a0f92082c5683c66b92759106492d91bd763f61a2"
+    ],
+    [
+      1714667,
+      "6f37fcddadd67599e575f9b48d9231502f587c57f702714888e0a068f241de83"
+    ],
+    [
+      1714954,
+      "202ee812023cab13afd67796f6caba3943994a456ad9173c6f539fc949ed0e5e"
+    ]
+  ]
+};
+const testFiles={"wallpaper32.exe":[5706752,"98754b146a371ad128a7a432d2c7c83bea38b0887e984321720a21521cfabb6e"],"wallpaper64.exe":[6850048,"74443fd02109085e39f4125de30860789b63767ad196ec5efbd91497c5d69747"],"ui/dist/scripts/scripts.js":[1715272,"f02814cbc8c8cce3ce7c995b6e94773b1fbd18e39b5c26a302f339f37830bb73"],"PlaylistResume32.dll":[13312,"b3ce9152343bc5bd9445cb652ef97f29999f5b940c539d4c84b6acace4f6ef38"],"PlaylistResume64.dll":[12800,"94e35021311404a5015264abae187a54f066f984d61904dd6824e72f3a422db7"]};
+const testUI=[1703955,"2682b09461600afa568ab49fef78cca96bdbc09d45c435b69f57565917a1f0be"];
+const observed={"engine_version":"2.9.50","file_version":"2.9.0.50","files":[{"filename":"wallpaper32.exe","size":5704656,"sha256":"c8f4f8bca6300b8e002280b3b9455ba2e88201937e6a263be7dfc065d124cef9"},{"filename":"wallpaper64.exe","size":6847448,"sha256":"8d25c14c6f139a964bcc031f4201785cd988c034317cf500650615a8121faa5a"},{"filename":"ui/dist/scripts/scripts.js","size":1703648,"sha256":"0ba296b42571ff2cb78867b8e4626c32ca6ecf4436aabbccd56135fcbb174900"}]};
+/* Standalone preview and the playlist settings dialog use this same model.
+ * Only the mode and the optional skip-after-intro flag are saved. */
+function resumeStartup(mode, skip, position, size) {
+    var count = Number.isInteger(size) && size > 0 ? size : 0;
+    var last = Number.isInteger(position) && position > 0 && position <= count ? position : 0;
+    var value = Number.isInteger(mode) && mode >= -1 && mode <= 5 ? mode : 1;
+    var next = value === -1 || (value > 0 && skip === true);
+    var intro = Math.max(0, Math.min(value, count - 1));
+    var requested = !count ? 0 : last ? (last - 1 + Number(next)) % count + 1 : intro + 1;
+    var target = intro && requested === intro ? intro + 1 : requested;
+    var list = [];
+    for (var n = 1; n <= intro; n++) list.push(n);
+    if (count) {
+        var regular = count === 1 ? 1 : Math.max(2, 4 - intro);
+        for (var j = 0; j < regular; j++) list.push((target - 1 + j) % count + 1);
+    }
+    return {mode:value, next:next, intro:intro, requested:requested, target:target, list:list};
+}
+/* The host's modal edits a private settings copy. Keep the example position
+ * outside that copy, including when the user confirms the preview. */
+function resumeDialog(scope, items, language, defer, doc) {
+    var de = /^de(?:[-_]|$)/i.test(language || '');
+    var count = items ? items.length : 0;
+    var settings = scope.settings;
+    var dialog = scope.resume = {
+        visible:false, count:count, last:Math.min(count, 8), ticks:[-1, 0, 1, 2, 3, 4, 5],
+        label:de ? {
+            open:'Startverhalten konfigurieren …', title:'Nach dem Neustart', example:'Beispiel · Zuletzt lief',
+            next:'Nächstes Bild', last:'Letztes Bild', off:'Deaktivieren', cancel:'Abbrechen', save:'Übernehmen',
+            intro:'Startverhalten', single:'Ein Bild in der Playlist', empty:'Die Playlist ist leer.',
+            hint:'−1 überspringt das letzte Bild. 0 zeigt es erneut. Mit 1 bis 5 legst du fest, wie viele Startbilder zuerst laufen.',
+            on:'Aktiv', inactive:'Aus', preview:'Vorschau', prev:'Vorheriges Beispielbild', more:'Nächstes Beispielbild'
+        } : {
+            open:'Configure startup …', title:'After restarting', example:'Example · Last shown',
+            next:'Next wallpaper',last:'Last wallpaper',off:'Disable',cancel:'Cancel',save:'Apply',
+            intro:'Startup mode', single:'One wallpaper in this playlist', empty:'This playlist is empty.',
+            hint:'−1 skips the last wallpaper. 0 replays it. Choose 1 to 5 to play that many startup wallpapers first.',
+            on:'On', inactive:'Off', preview:'Preview', prev:'Previous example', more:'Next example'
+        }
+    };
+    dialog.update = function(value, skip) {
+        var plan = resumeStartup(value, skip, dialog.last, count);
+        dialog.mode = plan.mode;
+        dialog.next = plan.next;
+        dialog.frames = plan.list.map(function(number, index) {
+            var entry = items[number - 1], wp = entry && entry.wallpaper;
+            return {number:number, resume:index === plan.intro, thumb:wp && (wp.previewsmall || wp.preview)};
+        });
+        dialog.caption = count < 2 ? (count ? dialog.label.single : dialog.label.empty)
+                                  : plan.list.join(' → ');
+    };
+    dialog.pick = function(value) {
+        dialog.update(Number(value), value > 0 && dialog.explicitNext);
+    };
+    dialog.follow = function(next) {
+        dialog.explicitNext = next;
+        dialog.update(dialog.mode > 0 ? dialog.mode : (next ? -1 : 0), next);
+    };
+    dialog.move = function(step) {
+        if (!count) return;
+        dialog.last = (dialog.last - 1 + step + count) % count + 1;
+        dialog.update(dialog.mode, dialog.next);
+    };
+    function focus(id) {
+        if (defer && doc) defer(function() {
+            var control = doc.getElementById(id);
+            if (control) control.focus();
+        });
+    }
+    dialog.open = function() {
+        dialog.explicitNext = settings.resumenext === true;
+        dialog.update(settings.resumestart, dialog.explicitNext);
+        dialog.visible = true;
+        focus('resumeStart');
+    };
+    dialog.cancel = function() {
+        dialog.visible = false;
+        focus('resumeConfigure');
+    };
+    dialog.apply = function(enabled) {
+        if (enabled && (settings.mode !== 'timer' || settings.order !== 'sorted' || !count)) return;
+        settings.rememberposition = enabled;
+        if (enabled) {
+            settings.beginfirst = true;
+            settings.playintro = false;
+            settings.resumestart = dialog.mode;
+            settings.resumenext = dialog.mode > 0 && dialog.next;
+        }
+        dialog.cancel();
+    };
+}
+
+const state={settings:{mode:'timer',order:'sorted',resumestart:1}};
+resumeDialog(state,Array.from({length:amount},()=>({})), 'de-de');
+const dialog=state.resume;
+dialog.open();
+function classify(sha,length,def){
+  const match=pair=>pair && pair[0]===length && pair[1]===sha;
+  if(match(originals74[def.name]))return 'original74';
+  if(patched74[def.name]?.some(match))return 'test74';
+  const expected=testFiles[def.name];
+  if(expected && expected[0]===length && expected[1]===sha)return 'test';
+  if(def.name.endsWith('/scripts.js') && length===testUI[0] && sha===testUI[1])return 'testUI';
+  const reported=observed.files.find(f=>f.filename===def.name);
+  if(reported && reported.size===length && sha===reported.sha256)return 'observed';
+  return sha===def.patch?'patch':sha===def.orig?'original':def.prev[sha]?'prev':'unknown';
+}
+function versionOf(bytes){
+  if(bytes.length<60||bytes[0]!==77||bytes[1]!==90)return '';
+  const get=(i)=>bytes[i]+256*bytes[i+1], key='VS_VERSION_INFO';
+  for(let off=0;(off=bytes.indexOf(189,off))>=0;off++){
+    if(off<40||off+52>bytes.length||get(off)!==0x04bd||get(off+2)!==0xfeef||get(off+6)!==1)continue;
+    let j=0;
+    while(j<key.length&&get(off-34+2*j)===key.charCodeAt(j))j++;
+    if(j!==key.length||get(off-4)!==0)continue;
+    const v=[get(off+10),get(off+8),get(off+14),get(off+12)];
+    return v.join('.');
+  }
+  return '';
+}
+async function inspect(file,def){
+  if(file.size>64*1024*1024||file.size===0)throw Error('Unerwartete Größe');
+  const bytes=new Uint8Array(await file.arrayBuffer());
+  const sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+  const version=def.name.endsWith('.exe')?versionOf(bytes):'';
+  const state=classify(sha,bytes.length,def);
+  const label={original74:'Original 2.9.74',test74:'v1.1.0 oder Test 2',test:'Passt zu v1.1.0-test',testUI:'Bekannte Oberfläche für 2.9.50 und 2.9.74',observed:def.name.endsWith('.exe')?'2.9.50 · passend für den Test':'2.9.50 · andere Oberfläche',patch:'Passt zu v1.0.1',original:'Original 2.8.42',prev:'Ältere Mod-Datei · '+def.prev[sha],unknown:'Unbekannter Dateistand'}[state];
+  return {state,sha,version,label,bytes:bytes.length};
+}
+function conclusion(results){
+  const core=Object.keys(catalog).slice(0,3).map(k=>results[k]);
+  const all=Object.values(results);
+  if(!all.length)return 'Die Prüfung erfolgt lokal im Browser. Es werden nur die ausgewählten Dateien gelesen. Es wird nichts hochgeladen, ausgeführt oder verändert.';
+  if(all.some(f=>f.state==='unknown'))return 'Mindestens eine Datei gehört zu keinem bekannten Stand. Ein Update ist eine mögliche Ursache. Bitte den alten Patch nicht anwenden. Die Dateiversion allein belegt keine Kompatibilität.';
+  if(all.some(f=>f.state==='error'))return 'Mindestens eine Datei konnte nicht geprüft werden. Prüfe die Auswahl und versuche es noch einmal.';
+  if(core.some(f=>!f))return 'Wähle für den Vergleich beide EXE-Dateien und scripts.js aus. Die DLLs sind optional. Du kannst die Dateien nacheinander hinzufügen.';
+  if(core.every(f=>f.state==='test74')){
+    const dlls=[results['playlistresume32.dll'],results['playlistresume64.dll']];
+    if(dlls.every(f=>f?.state==='test74'))return 'Alle fünf Dateien passen zu v1.1.0 für Wallpaper Engine 2.9.74. Der Installer unterscheidet Test 2 und v1.1.0 anhand der Installationsinfo.';
+    if(dlls.some(f=>f && f.state!=='test74'))return 'Mindestens eine DLL passt nicht zu v1.1.0. Prüfe den Status im Installer für 2.9.74.';
+    return 'Die EXE-Dateien und die Oberfläche passen zu v1.1.0. Für den vollständigen Abgleich fehlen noch DLLs.';
+  }
+  if(core[0].state==='original74' && core[1].state==='original74'){
+    if(core[2].state==='testUI')return 'Die drei Ausgangsdateien passen zum Installer v1.1.0 für Wallpaper Engine 2.9.74.';
+    if(['test','test74'].includes(core[2].state))return 'Die EXE-Dateien von 2.9.74 sind ungepatcht. Der Button ist noch da, aber PlaylistResume wird nicht geladen. Beende Wallpaper Engine und wähle im Installer v1.1.0 die gewünschte Sprache und dann „Installieren“.';
+    return 'Die EXE-Dateien passen zu 2.9.74, die scripts.js weicht ab. Die Installation bleibt gesperrt.';
+  }
+  if(all.some(f=>['original74','test74'].includes(f.state)))return 'Unterschiedliche Dateistände erkannt. Prüfe die Dateien im Installer für 2.9.74.';
+  if(core.every(f=>f.state==='test')){
+    const dlls=[results['playlistresume32.dll'],results['playlistresume64.dll']];
+    if(dlls.every(f=>f && f.state==='test'))return 'Alle fünf Dateien passen zu v1.1.0-test für Wallpaper Engine 2.9.50. Der Installer prüft zusätzlich die Installationsinfo.';
+    if(dlls.some(f=>f && f.state!=='test'))return 'Die Oberfläche und die EXE-Dateien passen zu v1.1.0-test. Mindestens eine DLL weicht ab. Prüfe den Status im Testinstaller.';
+    return 'Die Oberfläche und die EXE-Dateien passen zu v1.1.0-test. Für einen vollständigen Abgleich fehlen noch DLLs.';
+  }
+  if(core[0].state==='observed'&&core[1].state==='observed'&&core[2].state==='testUI'){
+    const old=results['playlistresume32.dll']?.state==='patch' && results['playlistresume64.dll']?.state==='patch';
+    return 'Die drei Ausgangsdateien passen zum Testinstaller v1.1.0-test für Wallpaper Engine 2.9.50.'+(old?' Die beiden DLLs von v1.0.1 können im Ordner bleiben.':'');
+  }
+  if(core.every(f=>f.state==='observed')){
+    const leftover=results['playlistresume32.dll']?.state==='patch'&&results['playlistresume64.dll']?.state==='patch';
+    return 'Beide EXE-Dateien passen zu 2.9.0.50. Die scripts.js aus dem ersten Bericht weicht von der Testversion ab. Der Installer lässt diese Kombination unverändert.'+(leftover?' Die beiden DLLs von v1.0.1 sind noch vorhanden. Allein können sie den Patch nicht aktivieren.':'');
+  }
+  if(all.some(f=>['observed','testUI','test'].includes(f.state)))return 'Unterschiedliche Dateistände erkannt. Der Installer für 2.8.42 passt nicht zu dieser Kombination.';
+  if(core.every(f=>f.state==='original'))return 'Beide EXE-Dateien und die Oberfläche entsprechen den Originalen von 2.8.42. Dort ist der Patch nicht aktiv. Übrig gebliebene DLLs allein reichen nicht aus.';
+  if(all.some(f=>f.state==='prev'))return 'Es sind Dateien eines früheren Mod-Stands dabei. Prüfe den genauen Status im Installer.';
+  if(core.every(f=>f.state==='patch'))return (all.length===5?'Alle fünf geprüften Dateien passen zu v1.0.1.':'Beide EXE-Dateien und die Oberfläche passen zu v1.0.1. Die DLLs sind noch nicht vollständig geprüft.')+' Prüfe nun die Playlist-Einstellungen und ob beim Wechsel neue Logeinträge entstehen.';
+  return 'Du hast eine Mischung aus Originalen von 2.8.42 und gepatchten Dateien. Prüfe im Installer, ob eine Reparatur möglich ist.';
+}
+const $=id=>document.getElementById(id);
+const tones=[
+ ['#29286e','#ed7181','#ffbc80','#813f72','#432f62','#151935'],
+ ['#075574','#2fc6ca','#ecf7b3','#228c98','#11536d','#07253a'],
+ ['#262349','#964883','#f8afb5','#713770','#3f235d','#1b163b'],
+ ['#1a4c73','#f9915f','#fce39b','#a84d57','#602d45','#221931'],
+ ['#14324e','#859afa','#def0ff','#4263a0','#273b76','#111831'],
+ ['#622368','#c96286','#ffe2ad','#994167','#4d2e62','#201631'],
+ ['#0d3446','#2b916b','#e7f58a','#326f64','#155249','#0a2427'],
+ ['#162464','#6753ce','#ffa6bc','#654e9f','#332c78','#121735'],
+ ['#963c6c','#ff9556','#ffdb84','#c35543','#7e3547','#321e37'],
+ ['#102345','#158590','#6ce5c5','#176180','#10314f','#0a172a'],
+ ['#151757','#3468c7','#f2a4d5','#5f5fb6','#292e75','#131731'],
+ ['#324651','#999a8a','#ffe8a5','#7f6d5f','#4b4d51','#182932']
+];
+function landscape(id,idx){
+  const [a,b,c,d,e,f]=tones[id-1],s='art'+idx;
+  let seed=id*83077+92;
+  const rand=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
+  const px= 80+(id*47)%120, py=(id===8?57:55+(id*7)%29),r=id===9?32:22;
+  const grad=(k,x,y,z)=>'<linearGradient id="'+s+k+'" x2="0" y2="1"><stop stop-color="'+x+'"/><stop offset=".62" stop-color="'+y+'"/><stop offset="1" stop-color="'+z+'"/></linearGradient>';
+  let str='<svg viewBox="0 0 300 200" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs>'+grad('sky',a,b,c)+grad('lake',c,b,e)+'<radialGradient id="'+s+'glow"><stop stop-color="#fffad5" stop-opacity=".5"/><stop offset="1" stop-color="#ffeba5" stop-opacity="0"/></radialGradient></defs><rect width="300" height="140" fill="url(#'+s+'sky)"/>';
+  for(let i=0;i<42;i++) str+='<circle cx="'+rand()*300+'" cy="'+rand()*85+'" r="'+(.3+rand()*.95)+'" fill="white" opacity="'+(.25+rand()*.6)+'"/>';
+  str+='<circle cx="'+px+'" cy="'+py+'" r="87" fill="url(#'+s+'glow)"/><circle cx="'+px+'" cy="'+py+'" r="'+r+'" fill="#fff5c9"/>';
+  for(let i=0;i<7;i++){
+    const x=rand()*300,y=42+rand()*65;
+    str+='<path d="M'+x+' '+y+'q15 -3 25 -2l10 -3 13 3q15 -1 30 2Z" fill="#ffefdf" opacity=".23"/>';
+  }
+  if(id%3===0){
+    for(let i=0;i<22;i++){
+      const left=i*15-9,hei=Math.max(2,9+rand()*61+(Math.abs(left-px)<35?-10:0));
+      str+='<path d="M'+left+' 143v-'+hei+'h16V143Z" fill="'+d+'"/>';
+      for(let j=0;j<hei-12;j+=6)if(rand()>.36)str+='<path d="M'+(left+3)+' '+(143-hei+5+j)+'h4m2 0h3" stroke="#ffd29e" stroke-width="2" opacity=".7"/>';
+    }
+    str+='<path d="M192 135v-60h3V54h3V40h2v14h3v21h4v60Z" fill="'+e+'"/>';
+  }else{
+    for(let layer=0;layer<2;layer++){
+      let m='M-10 140';
+      for(let x=-10;x<345;x+=18) m+='L'+x+' '+(66+layer*26+rand()*29+Math.sin(x*.027+id+layer)*15);
+      str+='<path d="'+m+'V140Z" fill="'+[d,e][layer]+'"/>';
+    }
+  }
+  str+='<path d="M0 104Q51 114 87 121T175 125T300 108V145H0Z" fill="'+e+'"/><rect y="132" width="300" height="70" fill="url(#'+s+'lake)"/>';
+  for(let i=0;i<65;i++){
+    const y=rand()*66, x=px+(rand()-.5)*(32+y*.8);
+    str+='<path d="M'+x+' '+(132+y)+'h'+(2+rand()*19)+'" stroke="'+(i%3===0?e:'#fff6d7')+'" stroke-width="'+(.45+rand()*1.25)+'" opacity=".5"/>';
+  }
+  for(let i=0;i<40;i++)str+='<path d="M'+rand()*300+' '+(135+rand()*66)+'h'+(7+rand()*40)+'" stroke="'+e+'" opacity=".3"/>';
+  str+='<path d="M0 118L63 142 87 148 148 158 76 162 122 178 180 188 230 200H0ZM300 119 245 144 205 146 179 153 240 159 280 173 243 176 209 195 300 187Z" fill="'+f+'"/>';
+  for(let i=0;i<23;i++){
+    const x=rand()*125,y=132+x*.21, h=(1-x/140)*(rand()*66+10);
+    str+='<path d="M'+x+' '+y+' l-'+h*.19+' 0 '+h*.1+' -'+h*.32+' h-'+h*.06+' l'+h*.15+' -'+h*.68+' '+h*.15+' '+h*.68+' h-'+h*.06+' l'+h*.1+' '+h*.32+'Z" fill="'+f+'"/>';
+  }
+  return str+'</svg>';
+}
+let clock=null,prior=[];
+const buttons=[...$('ticks').querySelectorAll('button')];
+function stop(){
+  clearInterval(clock);clock=null;
+  $('strip').classList.remove('playing');
+  for(const frame of $('strip').children)frame.classList.remove('active');
+  $('play').querySelector('span').textContent='Abspielen';
+  $('play').querySelector('path').setAttribute('d','M3 1 15 8 3 15Z');
+}
+function render(){
+  stop();
+  const {last,mode,next}=dialog;
+  const {list,target,requested:first,intro:starts}=resumeStartup(mode,next,last,amount);
+  $('count').value=mode;
+  document.querySelector('input[value=last]').checked=!next;
+  document.querySelector('input[value=next]').checked=next;
+  $('count').style.setProperty('--value',(100*(mode+1)/6)+'%');
+  const description=mode===-1?'Direkt mit Bild '+target+' weitermachen.':mode===0?'Bild '+last+' noch einmal zeigen.':mode===1?'Zuerst läuft Bild 1.':'Zuerst laufen die Bilder 1 bis '+mode+'.';
+  $('introText').textContent=description;
+  $('count').setAttribute('aria-valuetext',mode+' · '+description);
+  buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i-1===mode)));
+  $('strip').classList.toggle('many',list.length>4);
+  $('last').textContent=last;$('same').textContent='Bild '+last;$('next').textContent='Bild '+(last%amount+1);
+  $('rule').hidden=target===first;
+  $('rule').textContent=target!==first?'Bild '+first+' ist schon das letzte Startbild. Damit es nicht zweimal direkt hintereinander läuft, geht es mit Bild '+target+' weiter.':'';
+  $('spoken').textContent='Nach dem Neustart laufen die Bilder '+list.join(', ')+'.';
+  $('strip').style.setProperty('--n',list.length);
+  $('strip').innerHTML=list.map((id,i)=>{
+    const what=i<starts?'intro':i===starts?'resume':'later';
+    const label=what==='intro'?'Startbild':what==='resume'?'Weiter':'Danach';
+    return '<div class="frame '+what+'"><div class="pic '+(prior[i]!==id?'flip':'')+'">'+landscape(id,i)+'<b class="number">'+id+'</b></div><span class="caption">'+label+'</span></div>';
+  }).join('');
+  prior=list;
+}
+$('play').onclick=()=>{
+  if(clock!==null){stop();return}
+  const tiles=[...$('strip').children];let at=0;
+  $('strip').classList.add('playing');tiles[0].classList.add('active');
+  $('play').querySelector('span').textContent='Stopp';$('play').querySelector('path').setAttribute('d','M2 2H14V14H2Z');
+  clock=setInterval(()=>{
+    tiles[at].classList.remove('active');
+    if(++at>=tiles.length){stop();return}
+    tiles[at].classList.add('active');
+  },1450);
+};
+$('back').onclick=()=>{dialog.move(-1);render()};
+$('forward').onclick=()=>{dialog.move(1);render()};
+$('reset').onclick=()=>{dialog.last=8;dialog.open();render()};
+$('count').oninput=()=>{dialog.pick($('count').value);render()};
+buttons.forEach((b,i)=>b.onclick=()=>{dialog.pick(i-1);render()});
+document.querySelectorAll('input[name=resume]').forEach(x=>x.onchange=()=>{dialog.follow(x.value==='next');render()});
+function tab(diag){
+  stop();
+  $('demo').hidden=diag;$('diag').hidden=!diag;
+  $('modeDiag').setAttribute('aria-pressed',String(diag));$('modeDemo').setAttribute('aria-pressed',String(!diag));
+  $('foottext').textContent=diag?'Lokaler Vergleich mit 2.8.42 und dem gemeldeten Stand 2.9.0.50.':'Diese Vorschau ändert deine Playlist nicht. Die Startbilder zählen nicht als neue Position.';
+}
+$('modeDemo').onclick=()=>tab(false);$('modeDiag').onclick=()=>tab(true);
+let results={},busy=false;
+function refresh(){
+  $('rows').replaceChildren();const report=['PlaylistResume · v1.0.1 für 2.8.42 · v1.1.0-test für 2.9.50 · v1.1.0 für 2.9.74'];
+  for(const [key,def] of Object.entries(catalog)){
+    const row=document.createElement('div'),name=document.createElement('code'),label=document.createElement('div');
+    const info=results[key];
+    row.className='statusrow';name.textContent=def.name.replaceAll('/','\\');
+    label.className='result';
+    if(info){
+      label.textContent=info.label;
+      if(info.version)name.textContent+='  ·  '+info.version;
+      label.classList.add((['unknown','error'].includes(info.state)||(key==='scripts.js'&&info.state==='observed'))?'amber':'good');
+      report.push(def.name+(info.version?' · Dateiversion '+info.version:'')+' · '+info.label);
+      if(info.sha)report.push(info.bytes+' Bytes · SHA-256 '+info.sha);
+    }else label.textContent=def.orig?'Noch nicht ausgewählt':'Optional';
+    row.append(name,label);$('rows').append(row);
+  }
+  $('summary').textContent=conclusion(results);
+  $('clear').disabled=!Object.keys(results).length||busy;
+  $('more').hidden=!Object.keys(results).length;
+  $('report').value=report.join('\n');$('copied').textContent='';
+}
+async function check(files){
+  if(busy||!files.length)return;
+  busy=true;$('clear').disabled=true;$('choose').disabled=true;
+  const notice=$('notice');
+  notice.hidden=false;notice.textContent='Prüfsummen werden berechnet …';
+  const skip=[],seen=new Set();
+  for(const file of files){
+    const key=file.name.toLowerCase();
+    if(!Object.hasOwn(catalog,key)||seen.has(key)){skip.push(file.name);continue}
+    seen.add(key);
+    try{results[key]=await inspect(file,catalog[key])}
+    catch(e){results[key]={state:'error',label:'Prüfung fehlgeschlagen'}}
+  }
+  busy=false;$('choose').disabled=false;
+  notice.hidden=skip.length===0;notice.textContent=skip.length?'Übersprungen (unpassender oder doppelter Dateiname) – '+skip.join(', '):'';
+  refresh();
+}
+$('choose').onclick=()=>$('pick').click();
+$('pick').onchange=async e=>{await check([...e.target.files]);e.target.value=''};
+$('clear').onclick=()=>{results={};$('notice').hidden=true;$('more').open=false;refresh()};
+document.addEventListener('dragover',e=>e.preventDefault());
+document.addEventListener('drop',e=>e.preventDefault());
+$('drop').ondragover=e=>{e.preventDefault();$('drop').classList.add('drag')};
+$('drop').ondragleave=()=>$('drop').classList.remove('drag');
+$('drop').ondrop=async e=>{e.preventDefault();$('drop').classList.remove('drag');await check([...e.dataTransfer.files])};
+$('copy').onclick=async()=>{
+  try{await navigator.clipboard.writeText($('report').value);$('copied').textContent='Bericht kopiert.'}
+  catch(e){$('report').focus();$('report').select();$('copied').textContent='Zum Kopieren Strg + C drücken.'}
+};
+render();refresh();
+</script>
+</body></html>

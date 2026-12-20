@@ -16,6 +16,9 @@ typedef struct {
     const PrChange *changes; size_t change_count;
     const PrReplacement *replacements; size_t replacement_count;
     PrSpan append,contents;
+    /* Set only on localized UI recipes. The receipt covers all five files. */
+    unsigned language;
+    PrSpan receipt;
 } PrManifest;
 typedef struct {
     int release,preview;
@@ -52,6 +55,7 @@ int pr_status(const PrFS *,PrStatus *);
 /* action=1 install/update/repair, action=2 restore. Returns 0 success,
  * 1 failure with prior files retained/restored, 2 incomplete rollback. */
 int pr_run(const PrFS *,int action);
+int pr_run_language(const PrFS *,int action,unsigned language);
 int pr_vdf_paths(const unsigned char *,size_t,char paths[][1024],unsigned capacity);
 
 extern const PrManifest *const pr_current[5];

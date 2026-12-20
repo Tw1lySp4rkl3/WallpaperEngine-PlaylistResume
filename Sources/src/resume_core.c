@@ -1,12 +1,26 @@
-/* WE 2.8.42: independent, per-monitor/list checkpoint storage.
+/* WE 2.8.42 and 2.9.50: independent, per-monitor/list checkpoint storage.
  * No engine calls, allocation, hooks, threads or network operations here.
  * The two version-pinned EXE hooks supply the native object and call frame.
  */
 #include "resume_core.h"
+#include "startup.h"
 #if defined(PIRS_LAYOUT32) || UINTPTR_MAX == UINT32_MAX
 #define PTR_BYTES 4
 #define MONITOR_OFF 0x08
 #define PLAYLIST_OFF 0x24
+#ifdef PIRS_WE29
+#define GROUPS_OFF 0x3c
+#define GROUP_BYTES 0x14
+#define FLAGS_OFF 0x58
+#define ORDER_OFF 0x4c
+#define MODE_OFF 0x50
+#define TIME_OFF 0x54
+#define FILE_OFF 0x78
+#define FORCE_OFF 0xa8
+#define START_OFF 0xa9
+#define INTRO_OFF 0xaa
+#define ITEM_SIZE 0x38
+#else
 #define FLAGS_OFF 0x48
 #define ORDER_OFF 0x40
 #define MODE_OFF 0x44
@@ -17,6 +31,7 @@
 #define START_OFF 0x99
 #define INTRO_OFF 0x9a
 #define ITEM_SIZE 0x34
+#endif
 #define ITEM_PRESET 0x1c
 #define RENDER_FILE 0x94
 #define RENDER_PRESET 0xc4
@@ -24,6 +39,19 @@
 #define PTR_BYTES 8
 #define MONITOR_OFF 0x10
 #define PLAYLIST_OFF 0x38
+#ifdef PIRS_WE29
+#define GROUPS_OFF 0x68
+#define GROUP_BYTES 0x20
+#define FLAGS_OFF 0x90
+#define ORDER_OFF 0x84
+#define MODE_OFF 0x88
+#define TIME_OFF 0x8c
+#define FILE_OFF 0xc0
+#define FORCE_OFF 0x100
+#define START_OFF 0x101
+#define INTRO_OFF 0x102
+#define ITEM_SIZE 0x50
+#else
 #define FLAGS_OFF 0x74
 #define ORDER_OFF 0x6c
 #define MODE_OFF 0x70
@@ -34,6 +62,7 @@
 #define START_OFF 0xe1
 #define INTRO_OFF 0xe2
 #define ITEM_SIZE 0x48
+#endif
 #define ITEM_PRESET 0x28
 #define RENDER_FILE 0xe0
 #define RENDER_PRESET 0x120
@@ -53,18 +82,20 @@ typedef struct {
     uint64_t selection_generation;
     uintptr_t node;
     uint32_t expected_next, intro;
+    StartupPlan plan;
+    unsigned startup_row, startup_options;
     unsigned valid;
 } Session;
 typedef struct {
     uintptr_t frame,node;
     uint64_t mon_a,mon_b,a,b;
     uint64_t selection_generation;
-    unsigned valid,manual;
+    unsigned valid,manual,prelude;
 } Frame;
 typedef struct {
     uint64_t a,b,mon_a,mon_b;
     unsigned count;
-    unsigned char *node,*items;
+    unsigned char *node,*items,*index;
 } Identity;
 static struct {
     Record records[PIRS_MAX_RECORDS];
@@ -130,7 +161,17 @@ static void hash_span(uint64_t *a,uint64_t *b,Span s) {
 static int identity(void *object,Identity *out) {
     unsigned char *n=object;
     if(!n || u32(n+MODE_OFF)!=1 || u32(n+ORDER_OFF)!=1 ||
-       (u32(n+FLAGS_OFF)&FEATURE_FLAGS)!=FEATURE_FLAGS)return 0;
+       (n[FLAGS_OFF]&FEATURE_FLAGS)!=FEATURE_FLAGS)return 0;
+#ifdef PIRS_WE29
+    /* 2.9 keeps progress in a group vector. Only the single, ordinary
+     * group is eligible. Never change day/night state or its index. */
+    uintptr_t group=pointer(n+GROUPS_OFF),limit=pointer(n+GROUPS_OFF+PTR_BYTES);
+    if(n[FLAGS_OFF+1] || n[FLAGS_OFF+2] || !group || limit<group ||
+       limit-group!=GROUP_BYTES || *(unsigned char*)group)return 0;
+    out->index=(unsigned char*)group+4;
+#else
+    out->index=n+INDEX_OFF;
+#endif
     uintptr_t begin=pointer(n+PLAYLIST_OFF),end=pointer(n+PLAYLIST_OFF+PTR_BYTES);
     if(!begin || end<begin || (end-begin)%ITEM_SIZE)return 0;
     uintptr_t count=(end-begin)/ITEM_SIZE;
@@ -151,6 +192,29 @@ static int identity(void *object,Identity *out) {
     }
     out->node=n;out->items=(unsigned char*)begin;out->count=(unsigned)count;
     return 1;
+}
+/* The checkpoint algorithm uses the same logical flags for both builds.
+ * 2.9 stores native flags in one byte. Its following bytes belong to the
+ * engine. The parser and live click adapter supply separate option and
+ * one-shot position fields in alignment gaps before the timing fields. */
+static unsigned read_flags(Identity *id) {
+    unsigned char *p=id->node+FLAGS_OFF;
+#ifdef PIRS_WE29
+    unsigned options=p[5]&15;
+    unsigned flags=(p[0]&0xbfu) | (options<<9);
+    if(!(options&7))flags|=3u<<9; /* v1.0.x defaults to 1 -> last */
+    if(p[0]&0x40)flags|=REQUEST_FLAG | ((unsigned)p[10]<<16) | ((unsigned)p[11]<<24);
+    return flags;
+#else
+    return u32(p);
+#endif
+}
+static void write_flags(Identity *id,unsigned flags) {
+#ifdef PIRS_WE29
+    id->node[FLAGS_OFF]=(unsigned char)(flags&0xbf);
+#else
+    put32(id->node+FLAGS_OFF,flags);
+#endif
 }
 static uint32_t crc32(const unsigned char *p,unsigned n) {
     uint32_t crc=~0u;
@@ -241,28 +305,35 @@ PIRS_EXPORT void ResumePrepare(void *object,uintptr_t token) {
     f->valid=1;f->frame=token;f->node=(uintptr_t)object;
     f->a=id.a;f->b=id.b;f->mon_a=id.mon_a;f->mon_b=id.mon_b;
     f->selection_generation=++s->selection_generation;
-    unsigned flags=u32(id.node+FLAGS_OFF),next=u32(id.node+INDEX_OFF);
+    unsigned flags=read_flags(&id),next=u32(id.index);
     unsigned requested=(flags&REQUEST_FLAG)?flags>>16:0;
+    f->prelude=0;
     f->manual=requested>0 && requested<=id.count;
     if(flags&REQUEST_FLAG) {
         flags&=~REQUEST_MASK;
-        put32(id.node+FLAGS_OFF,flags);
+        write_flags(&id,flags);
     }
     if(f->manual) {
         /* A one-shot UI request overrides both profile restore and the prelude.
          * Only Commit may persist it, after the actual renderer matches. */
+        s->startup_row=0;
         next=requested-1;
         flags=(flags|INIT_FLAG)&~INTRO_FLAG;
         clear_string(id.node+FILE_OFF);
         id.node[FORCE_OFF]=0;id.node[START_OFF]=0;id.node[INTRO_OFF]=0;
-        put32(id.node+INDEX_OFF,next);put32(id.node+FLAGS_OFF,flags);put32(id.node+TIME_OFF,0);
+        put32(id.index,next);write_flags(&id,flags);put32(id.node+TIME_OFF,0);
         s->node=(uintptr_t)object;s->a=id.a;s->b=id.b;s->expected_next=next;s->intro=0;
         pirs_platform_trace("manual-select",id.mon_a,requested,id.count);
         pirs_platform_unlock();return;
     }
     int activation=first || !(flags&INIT_FLAG) || s->node!=(uintptr_t)object || s->a!=id.a || s->b!=id.b ||
                    s->expected_next!=next || s->intro!=!!(flags&INTRO_FLAG);
-    if(activation) {
+    /* Explicit slider values use the normal sorted path for every row.
+     * Only the temporary prelude is protected from writing the checkpoint.
+     * The old one-wallpaper path is retained for existing settings. */
+    if(s->a!=id.a || s->b!=id.b || (flags&STARTUP_OPTIONS)!=s->startup_options)
+        s->startup_row=0;
+    if(activation || s->startup_row) {
         int continuing_intro=!first && s->intro && s->a==id.a && s->b==id.b;
         Record *r=record(&id,0);
         if(first && !r && next>0 && next<=id.count) {
@@ -271,7 +342,25 @@ PIRS_EXPORT void ResumePrepare(void *object,uintptr_t token) {
         clear_string(id.node+FILE_OFF);
         id.node[FORCE_OFF]=0;id.node[INTRO_OFF]=0;
         flags=(flags|INIT_FLAG)&~INTRO_FLAG;
-        if((first || continuing_intro) && id.count>1) {
+        if(STARTUP_CODE(flags) && (first || s->startup_row)) {
+            if(first) {
+                s->plan=startup_plan(flags,r?r->index+1:0,id.count);
+                s->startup_options=flags&STARTUP_OPTIONS;
+            }
+            /* A profile can re-create the node during startup. Replay the
+             * active intro row, without consuming another timer interval. */
+            if(first || !activation) s->startup_row++;
+            if(s->startup_row<=s->plan.intro_count) {
+                next=s->startup_row-1;
+                f->prelude=1;
+                pirs_platform_trace("startup-row",id.mon_a,next+1,id.count);
+            } else {
+                next=s->plan.resume_index;
+                s->startup_row=0;
+                pirs_platform_trace("continue",id.mon_a,next+1,id.count);
+            }
+            id.node[START_OFF]=0;
+        } else if(!STARTUP_CODE(flags) && (first || continuing_intro) && id.count>1) {
             next=r?r->index+1:0;
             id.node[START_OFF]=1;
             pirs_platform_trace(first?"startup":"intro-reapply",id.mon_a,r?r->index+1:0,id.count);
@@ -280,8 +369,8 @@ PIRS_EXPORT void ResumePrepare(void *object,uintptr_t token) {
             id.node[START_OFF]=0;
             pirs_platform_trace("activate",id.mon_a,r?r->index+1:0,id.count);
         }
-        put32(id.node+INDEX_OFF,next);put32(id.node+FLAGS_OFF,flags);put32(id.node+TIME_OFF,0);
-        s->node=(uintptr_t)object;s->a=id.a;s->b=id.b;s->expected_next=next;s->intro=0;
+        put32(id.index,next);write_flags(&id,flags);put32(id.node+TIME_OFF,0);
+        s->node=(uintptr_t)object;s->a=id.a;s->b=id.b;s->expected_next=f->prelude?next+1:next;s->intro=0;
     }
     pirs_platform_unlock();
 }
@@ -294,8 +383,8 @@ PIRS_EXPORT void ResumeCommit(uintptr_t token,void *renderer) {
     if(!identity((void*)call.node,&id) || id.a!=call.a || id.b!=call.b){pirs_platform_unlock();return;}
     int first=0;Session *s=session(&id,&first);
     if(!s || s->selection_generation!=call.selection_generation){pirs_platform_unlock();return;}
-    s->expected_next=u32(id.node+INDEX_OFF);s->intro=!!(u32(id.node+FLAGS_OFF)&INTRO_FLAG);
-    if(s->intro || !renderer){pirs_platform_unlock();return;}
+    s->expected_next=u32(id.index);s->intro=!!(read_flags(&id)&INTRO_FLAG);
+    if(call.prelude || s->intro || !renderer){pirs_platform_unlock();return;}
     uint32_t next=s->expected_next;
     if(!next || next>id.count){pirs_platform_unlock();return;}
     unsigned index=next-1;

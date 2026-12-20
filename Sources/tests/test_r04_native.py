@@ -25,9 +25,11 @@ API_PREPARE,API_COMMIT=0x50000000,0x50000010
 
 
 class Core:
-    def __init__(self,bits):
-        dest=OUT/f'core{bits}.so'
+    def __init__(self,bits,we29=False):
+        suffix='-we29' if we29 else ''
+        dest=OUT/f'core{bits}{suffix}.so'
         args=['gcc','-shared','-fPIC','-O2','-Wall','-Wextra','-Werror','-DPIRS_TEST']
+        if we29:args+=['-DPIRS_WE29']
         if bits==32:args+=['-DPIRS_LAYOUT32']
         args+=['-o',str(dest),str(SOURCE/'resume_core.c'),str(SOURCE/'resume_test_platform.c')]
         subprocess.run(args,check=True)
@@ -155,10 +157,10 @@ class Engine(native.Engine):
             self.run(0x5182c,0x51831,'UI copy')
         return self.persisted_payload
 
-    def manual_click(self,position,commit=True,effective_preset=None):
+    def manual_click(self,position,commit=True,effective_preset=None,settings=None):
         new=native.HEAP+0x62000;items=self.alloc(self.count*self.desc)
         self.init_playlist(new,items,0x28,0)
-        self.parse_live_request({'settings':{'beginfirst':True,'playintro':False,'rememberposition':True},
+        self.parse_live_request({'settings':settings or {'beginfirst':True,'playintro':False,'rememberposition':True},
                                  'resumeposition':position},new)
         self.reg(self.spname,SP)
         if self.bits==64:
