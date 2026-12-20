@@ -3,7 +3,7 @@ from copy import deepcopy
 import json
 import build_r04
 import build_we29
-from patch_catalog import PATCHES, load_catalog
+from patch_catalog import PATCHES, ARCHIVE_28, load_catalog
 
 TEST_VERSION = '1.1.0-test'
 NAMES = ['wallpaper32.patch.json', 'wallpaper64.patch.json', 'scripts.patch.json',
@@ -12,11 +12,11 @@ NAMES = ['wallpaper32.patch.json', 'wallpaper64.patch.json', 'scripts.patch.json
 
 def main():
     out = build_r04.OUT
-    if out.resolve() == PATCHES.resolve():
+    if out.resolve() == PATCHES.resolve() or PATCHES.resolve() in out.resolve().parents:
         raise ValueError('Keep development outputs separate from release data')
-    catalog = load_catalog()
+    catalog = load_catalog(ARCHIVE_28)
     current = catalog['current']
-    legacy = json.loads((PATCHES / 'legacy.json').read_text(encoding='utf-8'))
+    legacy = json.loads((ARCHIVE_28 / 'legacy.json').read_text(encoding='utf-8'))
     # Existing aliases continue to refer to the exact published runtime.
     legacy['releases'].append(dict(version=current['version'], compatibility_id=10,
                                    preview=False, files=deepcopy(current['files']),

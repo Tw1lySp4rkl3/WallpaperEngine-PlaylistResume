@@ -1,6 +1,35 @@
 # Testing and verification limits
 
-For the startup preview, follow [the development build steps](BUILD.md).
+## v1.1.0 for Wallpaper Engine 2.9.74
+
+The maintainer confirmed the 1.1.0-test.2 runtime on Windows after a Steam
+update. The released runtime matches that preview byte for byte for both
+architectures and all six languages. The release installer carries its own
+version, accepts the preview receipts and was tested with simulated Windows
+APIs. A separate clean Steam installation was not independently checked.
+
+From `Sources`, use the pinned 2.9.74 inputs and tools in [BUILD.md](BUILD.md).
+
+```bash
+export PIRS_ZIG=/path/to/zig
+export WE_ORIGINALS=/path/to/2.9.74/originals
+export WE_INSTALLER_BUILD="$PWD/build-installer"
+export WE_BUILD_OUTPUT="$PWD/build-runtime"
+unset WE_TEST_CATALOG
+python3 tools/build_runtime.py
+python3 tools/build_installer.py
+python3 tests/test_we29_native.py
+python3 tests/test_we29_dll.py
+python3 tests/test_we29_installer.py
+python3 tests/test_installer_gui.py
+python3 tests/test_we29_gui.py
+WE_TEST_CATALOG="$PWD/patches" node --test tests/manual-selection.test.cjs tests/startup.test.cjs
+```
+
+See [release verification](../Sources/tests/RELEASE-VALIDATION.json) and
+[GUI emulation results](../Sources/tests/INSTALLER-GUI-RESULTS.json).
+
+
 The 2.9.50 and 2.9.74 tests run selection instructions from both pinned EXEs with
 controlled JSON, string, renderer and filesystem boundaries. They cover 53
 startup cases per architecture, manual selection, duplicate files, presets
@@ -12,7 +41,7 @@ For 2.9.74 the suite also simulates both new EXEs with the previous patched
 script, with and without retained DLLs and a receipt. It checks all six UI
 variants, language changes, mismatched receipts and interrupted repair.
 
-### Windows acceptance test for v1.1.0-test.2
+### Suggested Windows checks
 
 1. Fully exit Wallpaper Engine. Leave the two old DLLs and receipt in place
    if Steam replaced the original program files. Select a language different
@@ -24,11 +53,11 @@ variants, language changes, mismatched receipts and interrupted repair.
    replay should give 1 → 2 → 8 → 9. With skip it should give 1 → 2 → 9 → 10.
 4. Test a manual click during startup, a second monitor and the last row
    wrapping to 1. Check that day/night and random playlists remain native.
-5. Exit via the tray, choose another language in the test setup and install
+5. Exit via the tray, choose another language in setup and install
    again. Confirm the new labels, saved position and settings.
-6. Exit via the tray and use the same test installer to restore the originals.
+6. Exit via the tray and use the same installer to restore the originals.
 
-A real Windows session with Steam and live rendering is still pending.
+The maintainer’s Windows confirmation does not imply that every configuration was exercised.
 
 ### Published v1.0.1
 
@@ -41,16 +70,17 @@ The installer is built as an x86 Windows GUI executable. Automated checks
 execute its compiled code with substituted Win32 APIs. These checks cover the
 tested scenarios. Real Windows file permissions and other setups can differ.
 
-## Run checks for the published 2.8.42 installer
+## Historical checks for Wallpaper Engine 2.8.42
 
-Build the installer first, then run from `Sources` with the exact originals:
+Use the archived 2.8.42 catalogues and the matching originals from `Sources`.
 
 ```bash
-export WE_ORIGINALS=/path/to/original/files
+unset WE_TEST_CATALOG
+export WE_ORIGINALS=/path/to/2.8.42/originals
 export WE_INSTALLER_BUILD="$PWD/build-installer"
 export WE_BUILD_OUTPUT="$PWD/build-runtime"
 python3 tests/test_installer_core.py
-python3 tests/test_installer_gui.py
+python3 tests/test_engine_update.py
 node --test tests/*.test.cjs
 ```
 
@@ -71,9 +101,8 @@ Node tests independently check the byte transforms, restore and migration, plus
 the actual patched UI templates and selection callbacks. `reference-patcher.cjs`
 is a test reference; it is not the installer and is not needed by end users.
 
-Detailed reports are included in `Sources/tests/INSTALLER-CORE-RESULTS.json`,
-`INSTALLER-GUI-RESULTS.json`, `INSTALLER-BUILD.json` and `RELEASE-VALIDATION.json`.
-The native instruction and DLL reports cover the v1.0.1 runtime.
+Historical core, R04 instruction and R04 DLL reports refer to the 2.8.42
+runtime. The installer build, GUI and release validation reports refer to v1.1.0.
 
 ## Optional runtime instruction tests
 

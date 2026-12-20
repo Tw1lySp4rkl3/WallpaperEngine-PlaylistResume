@@ -2,6 +2,7 @@
 from pathlib import Path
 import hashlib
 from test_installer_gui import Gui, INPUT, CURRENT, PREVIEW, load_catalog
+from patch_catalog import ARCHIVE_28, PATCHES
 
 
 def main():
@@ -13,7 +14,7 @@ def main():
     for file in CURRENT['files'][:3]:
         files[root+'\\'+file['filename'].replace('/', '\\')] = (INPUT/Path(file['filename']).name).read_bytes()
     if target=='2.9.74':
-        old = next(r for r in load_catalog(PREVIEW)['legacy'] if r['version']=='1.1.0-test')
+        old = next(r for r in load_catalog(PREVIEW or PATCHES)['legacy'] if r['version']=='1.1.0-test')
         ui = old['files'][2]
         js = root+r'\ui\dist\scripts\scripts.js'
         for change in ui['replacements']:
@@ -21,7 +22,7 @@ def main():
         assert hashlib.sha256(files[js]).hexdigest()==ui['patched_sha256']
         dlls = old['files'][3:]
     else:
-        old = load_catalog()
+        old = load_catalog(ARCHIVE_28)
         dlls = old['current']['files'][3:]
     for file in dlls:
         files[root+'\\'+file['filename']] = bytes.fromhex(file['contents_hex'])

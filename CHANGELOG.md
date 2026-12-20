@@ -1,6 +1,17 @@
 # Changelog
 
-## v1.1.0-test.2 · Windows verification pending
+## v1.1.0 · 2026-12-20 · Wallpaper Engine 2.9.74 (Steam)
+
+- Choose the next wallpaper (−1), replay the last one (0), or show one to five
+  opening wallpapers before continuing at the last or the next entry.
+- Use the installer, playlist button and preview in German, English, Japanese,
+  Simplified Chinese, Polish or Russian.
+- Repair the known 2.9.50 UI left behind by a Steam update to 2.9.74.
+- Keep the runtime tested in v1.1.0-test.2. Recognize and upgrade its six
+  language variants while preserving positions and settings.
+- Both earlier public releases, v1.0 and v1.0.1, require Wallpaper Engine 2.8.42.
+
+## v1.1.0-test.2 · Wallpaper Engine 2.9.74
 
 - Support the verified Wallpaper Engine 2.9.74 Steam executables and the
   known UI base. Repair installations that retained the 2.9.50 preview UI.

@@ -6,38 +6,71 @@
       "language_id": 1031,
       "dpi": 96,
       "passed": true,
-      "seconds": 0.047
+      "seconds": 0.048
     },
     {
       "case": "display-language default, standard path and disabled buttons",
       "language_id": 1033,
       "dpi": 144,
       "passed": true,
-      "seconds": 0.055
+      "seconds": 0.062
     },
     {
       "case": "display-language default, standard path and disabled buttons",
       "language_id": 2055,
       "dpi": 96,
       "passed": true,
-      "seconds": 0.057
+      "seconds": 0.042
     },
     {
       "case": "display-language default, standard path and disabled buttons",
       "language_id": 1036,
       "dpi": 96,
       "passed": true,
-      "seconds": 0.075
+      "seconds": 0.124
+    },
+    {
+      "case": "display-language default, standard path and disabled buttons",
+      "language_id": 1041,
+      "dpi": 96,
+      "passed": true,
+      "seconds": 0.043
+    },
+    {
+      "case": "display-language default, standard path and disabled buttons",
+      "language_id": 2052,
+      "dpi": 96,
+      "passed": true,
+      "seconds": 0.041
+    },
+    {
+      "case": "display-language default, standard path and disabled buttons",
+      "language_id": 1045,
+      "dpi": 144,
+      "passed": true,
+      "seconds": 0.044
+    },
+    {
+      "case": "display-language default, standard path and disabled buttons",
+      "language_id": 1049,
+      "dpi": 96,
+      "passed": true,
+      "seconds": 0.07
+    },
+    {
+      "case": "live JA / ZH / PL / RU / DE switch",
+      "passed": true,
+      "seconds": 0.122
     },
     {
       "case": "live DE / EN / DE switch; controls, status, folder picker, dialogs; no file rereads",
       "passed": true,
-      "seconds": 0.108
+      "seconds": 0.105
     },
     {
       "case": "Unicode Steam library and refusal of unknown binaries",
       "passed": true,
-      "seconds": 0.074
+      "seconds": 0.046
     },
     {
       "case": "GetMessage error exits safely",
@@ -46,18 +79,18 @@
     {
       "case": "Unvollst\u00e4ndige Installation \u2013 Reparatur m\u00f6glich; real pinned runtime bytes, live translated status and preserved directory/button state",
       "passed": true,
-      "seconds": 83.916
+      "seconds": 21.38
     },
     {
-      "case": "Installiert \u2013 v1.0.1; real pinned runtime bytes, live translated status and preserved directory/button state",
+      "case": "Installiert \u2013 v1.1.0; real pinned runtime bytes, live translated status and preserved directory/button state",
       "passed": true,
-      "seconds": 39.681
+      "seconds": 21.54
     },
     {
       "case": "actual worker access-error path, language lock, live retranslation of retained log and Windows error code, heap cleanup",
       "passed": true,
-      "seconds": 20.554
+      "seconds": 19.778
     }
   ],
-  "scope": "Actual compiled x86 Windows GUI and event handlers with substituted Win32 APIs. DE/EN selection, OS-language default, status, dialogs, folder-picker text, worker access error, retained log retranslation, control locks, Unicode paths, DPI geometry, stdcall and heap cleanup. No real Windows rendering or mouse interaction."
+  "scope": "Actual compiled x86 Windows GUI and event handlers with substituted Win32 APIs. DE/EN/JA/ZH/PL/RU selection, OS-language default, status, dialogs, folder-picker text, worker access error, retained log retranslation, control locks, Unicode paths, DPI geometry, stdcall and heap cleanup. No real Windows rendering or mouse interaction."
 }

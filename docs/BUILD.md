@@ -13,15 +13,15 @@ the exact original Wallpaper Engine files; these are not distributed here.
 
 These are development dependencies. End users only need the supplied installer.
 
-## Startup preview on this branch
+## Supported runtime inputs
 
 The preview builder selects one complete set of originals by SHA-256.
 Keep a copy of the files in their own input directory. Use separate output
 directories for each build. The two archived releases still target **2.8.42**.
 
-### Test build for Wallpaper Engine 2.9.74
+### Wallpaper Engine 2.9.74 · v1.1.0
 
-Use these files for **1.1.0-test.2**. The two Steam EXEs report file version
+Use these files for **v1.1.0** and the matching **1.1.0-test.2** runtime. The two Steam EXEs report file version
 2.9.0.74. The updated installation retained the previous patched script
 (SHA-256 `f02814cbc8c8cce3ce7c995b6e94773b1fbd18e39b5c26a302f339f37830bb73`).
 Reversing the previous patch yielded the exact UI base below. A separate clean
@@ -34,8 +34,8 @@ Steam installation of 2.9.74 has yet to be verified. Other scripts are rejected.
 | scripts.js | 1,703,955 | `2682b09461600afa568ab49fef78cca96bdbc09d45c435b69f57565917a1f0be` |
 
 For development, place the three original files side by side. The installer
-itself recognizes the retained preview script, DLLs and receipt using
-`patches/preview-2.9.50.json`. It restores the script in memory before applying
+itself recognizes the retained preview script, DLLs and receipt using the embedded
+legacy catalogue. It restores the script in memory before applying
 the selected UI language. A previous installer is unnecessary.
 
 ### Older preview for Wallpaper Engine 2.9.50
@@ -96,7 +96,7 @@ python3 tests/test_installer_gui.py
 
 Keep all manufacturer files private.
 
-## Build with the published v1.0.1 catalogue
+## Build the v1.1.0 installer for Wallpaper Engine 2.9.74
 
 Unset `WE_TEST_CATALOG` when testing a build from the published catalogue.
 
@@ -112,6 +112,13 @@ The result is `../PlaylistResumeSetup.exe`. The build first reads
 `patches/patches.json` and `patches/legacy.json`, generates `installer/payloads.c`,
 and embeds all required data. The executable does not read the source JSON files
 at installation time. The generated C file is also included for inspection.
+Run `python3 tools/package_release.py` from `Sources` to reproduce the standalone
+release ZIP and update the SHA-256 files. The package script checks the embedded
+installer version and excludes manufacturer files.
+
+The archived 2.8.42 catalogues under `patches/2.8.42/` supply the older test
+cases. The regular installer always uses `patches/patches.json` and
+`patches/legacy.json`. To test the release itself follow [TESTING.md](TESTING.md).
 
 ## Runtime build outputs
 
@@ -132,7 +139,7 @@ Before replacing current patch data, preserve that release in **the same
 1. Copy its version and full `files` list from the previous `patches.json` into a
    new legacy release record. Give it an unused `compatibility_id` and set
    `preview` to `false` for a public release. IDs 1 and 6 are reserved for current
-   and partial installations. The development builder also uses IDs 10 and 11.
+   and partial installations. IDs 10, 11 and 12 are already assigned.
 2. Include its installation `receipt`, as returned by
    `tools/patch_catalog.py`'s `load_catalog()['receipt']` for that old release.
    The receipt contains the old project version, engine version and payload
@@ -143,8 +150,10 @@ Before replacing current patch data, preserve that release in **the same
 4. Update the installer title, Windows version resources and release text for the
    new project version. The catalogue does not automatically rewrite GUI resources.
 5. When archiving a localized build, preserve **every** script hash and its
-   matching receipt. The original single-receipt archive format alone only
-   covers one language. Test migration from each locale before shipping.
+   matching receipt. The test.2 alias uses `localized_receipts` to point to
+   the identical current runtime. Before replacing v1.1.0 with different
+   runtime bytes, archive all six variants and update that alias. Test
+   migration from each locale before shipping.
 6. Rebuild and test recognition, direct upgrade and restore for the archived
    version. Run the installer and runtime checks described in [TESTING.md](TESTING.md).
 

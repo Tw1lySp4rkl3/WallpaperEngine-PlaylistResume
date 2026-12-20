@@ -7,12 +7,13 @@ import unittest
 
 from test_engine_update import temporary_engine, observation
 from test_installer_core import Disk, CATALOG, ORIGINALS, load_catalog, apply
+from patch_catalog import PATCHES, UI_LANGUAGES
 
 
 class Upgrade(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        directory = Path(os.environ['WE_TEST_CATALOG'])
+        directory = Path(os.environ.get('WE_TEST_CATALOG', PATCHES))
         cls.catalog = load_catalog(directory)
         cls.version = cls.catalog['receipt']['engine']
         assert cls.version in ('2.9.50', '2.9.74')
@@ -111,6 +112,30 @@ class Upgrade(unittest.TestCase):
         self.assertTrue(disk.failed)
         self.assertEqual(disk.runtime(), before)
         disk.assert_no_temps(self)
+
+    def test_test2_to_stable_in_all_languages(self):
+        if self.catalog['current']['version'] != '1.1.0':
+            self.skipTest('release migration test')
+        receipt = 'bin/playlist-resume-install.json'
+        variants = [r for r in self.catalog['legacy'] if r['version']=='1.1.0-test.2']
+        self.assertEqual(len(variants), len(UI_LANGUAGES))
+        for index, language in enumerate(UI_LANGUAGES):
+            with self.subTest(language=language):
+                preview = next(r for r in variants if r['language']==language)
+                disk = self.disk()
+                for m in preview['files']:
+                    disk.files[m['filename']] = apply(ORIGINALS.get(m['filename']),m)
+                disk.files[receipt] = preview['receipt_bytes']
+                before = disk.runtime()
+                self.assertEqual(disk.status().version,12)
+                self.assertEqual(self.engine.pr_run_language(c.byref(disk.fs),1,index),0,disk.logs)
+                self.assertEqual(disk.status().version,1)
+                self.assertEqual(disk.files[receipt],self.catalog['localized_receipts'][language])
+                self.assertEqual(disk.runtime(),{**before,receipt:disk.files[receipt]})
+                self.assertEqual([p for op,p in disk.events if op=='replace'],[receipt])
+                self.assertEqual(disk.run(2),0,disk.logs)
+                self.assertEqual(disk.runtime(),self.disk().runtime())
+                disk.assert_no_temps(self)
 
     def test_refuse_mixed_files(self):
         for path in [*ORIGINALS, 'PlaylistResume32.dll', 'bin/playlist-resume-install.json']:

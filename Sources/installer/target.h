@@ -4,10 +4,10 @@
 /* The regular build embeds the published catalogue. A development build can
  * point at a separate, verified catalogue without touching that release. */
 #ifndef PR_VERSION
-#define PR_VERSION "1.0.1"
+#define PR_VERSION "1.1.0"
 #endif
 #ifndef PR_ENGINE_VERSION
-#define PR_ENGINE_VERSION "2.8.42"
+#define PR_ENGINE_VERSION "2.9.74"
 #endif
 #define PR_TITLE "PlaylistResume v" PR_VERSION
 #define PR_WIDE_INNER(x) L##x

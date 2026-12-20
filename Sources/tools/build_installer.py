@@ -29,8 +29,8 @@ def main(preview=None):
     resources.mkdir(exist_ok=True)
     for name in ('installer.rc','installer.manifest'):
         data=(ROOT/'installer'/name).read_text(encoding='utf-8')
-        data=data.replace('1.0.1.0',numeric).replace('1,0,1,0',numeric.replace('.',','))
-        data=data.replace('v1.0.1<','v'+version+'<').replace('"1.0.1"','"'+version+'"')
+        data=data.replace('1.1.0.0',numeric).replace('1,1,0,0',numeric.replace('.',','))
+        data=data.replace('v1.1.0<','v'+version+'<').replace('"1.1.0"','"'+version+'"')
         if preview:data=data.replace('FILEFLAGS 0x0L','FILEFLAGS 0x2L')
         (resources/name).write_text(data,encoding='utf-8')
     payload=OUT/'test-payloads.c' if preview else ROOT/'installer/payloads.c'

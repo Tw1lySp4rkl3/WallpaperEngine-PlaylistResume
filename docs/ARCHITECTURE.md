@@ -1,6 +1,6 @@
 # Architecture
 
-## Startup options in the development build
+## Startup options in v1.1.0
 
 The playlist settings dialog has a button for sorted, timed playlists.
 It stages changes until Apply. The example uses an adjustable previous
@@ -50,7 +50,7 @@ Simplified Chinese, Polish and Russian. Language changes redraw the
 cached status and existing log without rereading or modifying the engine files.
 Windows error codes are retained separately for localized descriptions.
 
-The 2.9.74 preview uses `ui/locales.json` for the playlist button and dialog.
+The 2.9.74 release uses `ui/locales.json` for the playlist button and dialog.
 Each language has a reversible script recipe and a receipt covering the
 corresponding five files. Install selects one recipe. The UI keeps that language
 even if Wallpaper Engine changes languages. Restore uses the detected script,
@@ -78,7 +78,11 @@ subdirectory named after their engine version.
 - `legacy.json`: all earlier supported releases, their rollback recipes, optional
   installation receipts and aliases to identical payloads.
 
-The schema reader validates both files before generating C data. The R04 entry is
+The schema reader validates both files before generating C data. Each of the
+six test.2 receipts is bound to the corresponding localized release recipe
+via an alias. The 2.8.42 catalogues in `patches/2.8.42/` are separate regression
+fixtures. They are never selected as the installation target for v1.1.0.
+The R04 entry is
 an alias to 1.0, avoiding duplicate recipes. Earlier releases remain supported for
 upgrade and restore. The generated installer embeds the recipes and a legacy
 release table; it has no runtime dependency on either JSON file.

@@ -9,7 +9,7 @@ import subprocess
 import tempfile
 import unittest
 
-from test_installer_core import ROOT, Disk, lib, CATALOG, ORIGINALS, load_catalog
+from test_installer_core import ROOT, Disk, lib, CATALOG, ORIGINALS, load_catalog, HISTORICAL_PAYLOAD
 from engine_probe import observation, header
 from generate_installer_payloads import main as generate
 
@@ -23,7 +23,7 @@ def temporary_engine(report, catalog=None, target='2.8.42'):
         (work/'observed.h').write_text(header(report))
         for filename in ['installer_core.c', 'installer_language.c']:
             (work/filename).write_bytes((ROOT/'installer'/filename).read_bytes())
-        payload = ROOT/'installer/payloads.c'
+        payload = HISTORICAL_PAYLOAD
         if catalog:
             payload = work/'payloads.c'
             generate(catalog, payload)

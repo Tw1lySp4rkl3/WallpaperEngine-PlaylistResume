@@ -57,6 +57,7 @@ def main(patch_directory=None,destination=None):
     legacy_rows=[]
     for release in catalog['legacy']:
         name='legacy_'+str(release['compatibility_id'])
+        if 'language' in release:name+='_'+release['language']
         definitions.append('static const PrManifest *const '+name+'_files[]={'+','.join('&'+by_object[id(m)] for m in release['files'])+'};')
         legacy_rows.append('{'+str(release['compatibility_id'])+','+str(int(release['preview']))+','+
                            json.dumps(release['version'])+','+name+'_files,'+str(len(release['files']))+','+span(release['receipt_bytes'])+'}')

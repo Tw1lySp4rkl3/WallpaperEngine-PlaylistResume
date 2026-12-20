@@ -71,7 +71,7 @@ test('file comparison separates the two 2.9 UI revisions and the private test ou
       const key=path.basename(f.filename).toLowerCase();
       result[key]={state:local.classify(f.original_sha256,f.original_size,local.catalog[key])};
     }
-    assert.match(local.conclusion(result),/passen zum Testinstaller/);
+    assert.match(local.conclusion(result),/passen zum (Testinstaller|Installer)/);
     if(recipes[0].version==='2.9.74'){
       result['scripts.js']={state:'test'};
       assert.match(local.conclusion(result),/Button.*nicht geladen/);

@@ -9,11 +9,16 @@ import hashlib,json,os,struct,subprocess,sys,tempfile,unittest,zlib
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
-from patch_catalog import load_catalog
+from patch_catalog import ARCHIVE_28, load_catalog
+from generate_installer_payloads import main as generate
 INPUT=Path(os.environ.get('WE_ORIGINALS',ROOT/'upload'))
 OUT=Path(os.environ.get('WE_INSTALLER_BUILD',ROOT/'build'));OUT.mkdir(parents=True,exist_ok=True)
-sources=[ROOT/'installer'/name for name in ['installer_core.c','sha256.c','payloads.c','test_allocator.c']]
-subprocess.run(['gcc','-shared','-fPIC','-O2','-Wall','-Wextra','-Werror','-Wno-misleading-indentation','-o',str(OUT/'installer-core.so'),*map(str,sources)],check=True)
+# These historical regression cases use the 2.8.42 host files and recipes.
+HISTORICAL_PAYLOAD=OUT/'payloads-2.8.42.c'
+generate(ARCHIVE_28,HISTORICAL_PAYLOAD)
+sources=[ROOT/'installer'/name for name in ['installer_core.c','sha256.c','test_allocator.c']]+[HISTORICAL_PAYLOAD]
+historical_flags=['-I',str(ROOT/'installer'),'-DPR_ENGINE_VERSION="2.8.42"','-DPR_VERSION="1.0.1"']
+subprocess.run(['gcc',*historical_flags,'-shared','-fPIC','-O2','-Wall','-Wextra','-Werror','-Wno-misleading-indentation','-o',str(OUT/'installer-core.so'),*map(str,sources)],check=True)
 lib=c.CDLL(str(OUT/'installer-core.so'))
 
 class Buffer(c.Structure):_fields_=[('data',c.c_void_p),('size',c.c_size_t),('exists',c.c_int)]
@@ -32,7 +37,7 @@ lib.pr_status.argtypes=[c.POINTER(FS),c.POINTER(Status)]
 lib.pr_test_allocations.restype=c.c_long
 lib.pr_vdf_paths.argtypes=[c.c_void_p,c.c_size_t,c.c_void_p,c.c_uint]
 
-CATALOG=load_catalog();CURRENT=CATALOG['current']['files']
+CATALOG=load_catalog(ARCHIVE_28);CURRENT=CATALOG['current']['files']
 LEGACY={r['version']:r['files'] for r in CATALOG['legacy']}
 RECEIPTS={r['version']:r['receipt_bytes'] for r in CATALOG['legacy']}
 ORIGINALS={m['filename']:(INPUT/Path(m['filename']).name).read_bytes() for m in CURRENT[:3]}
@@ -142,8 +147,8 @@ class InstallerTests(unittest.TestCase):
         # Compile the real core and freshly generated payload; no version/hash
         # detection or transaction code is substituted.
         with tempfile.TemporaryDirectory(prefix='playlist-resume-legacy-') as temp:
-            folder=Path(temp);current=json.loads((ROOT/'patches/patches.json').read_text())
-            legacy=json.loads((ROOT/'patches/legacy.json').read_text())
+            folder=Path(temp);current=json.loads((ARCHIVE_28/'patches.json').read_text())
+            legacy=json.loads((ARCHIVE_28/'legacy.json').read_text())
             legacy['releases'].append({'version':current['version'],'compatibility_id':10,'preview':False,
                 'files':json.loads(json.dumps(current['files'])),'receipt':CATALOG['receipt']})
             current['version']='1.1'
@@ -153,7 +158,7 @@ class InstallerTests(unittest.TestCase):
             subprocess.run([sys.executable,str(ROOT/'tools/generate_installer_payloads.py'),
                 '--catalog',str(folder),'--output',str(folder/'payloads.c')],check=True)
             binary=folder/'future-core.so'
-            subprocess.run(['gcc','-shared','-fPIC','-O2','-Wall','-Wextra','-Werror','-Wno-misleading-indentation',
+            subprocess.run(['gcc',*historical_flags,'-shared','-fPIC','-O2','-Wall','-Wextra','-Werror','-Wno-misleading-indentation',
                 '-I',str(ROOT/'installer'),'-o',str(binary),str(ROOT/'installer/installer_core.c'),
                 str(ROOT/'installer/sha256.c'),str(ROOT/'installer/test_allocator.c'),str(folder/'payloads.c')],check=True)
             future=c.CDLL(str(binary))

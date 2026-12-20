@@ -391,7 +391,7 @@ async function inspect(file,def){
   const sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
   const version=def.name.endsWith('.exe')?versionOf(bytes):'';
   const state=classify(sha,bytes.length,def);
-  const label={original74:'Original 2.9.74',test74:'Passt zu v1.1.0-test.2',test:'Passt zu v1.1.0-test',testUI:'Bekannte Oberfläche für 2.9.50 und 2.9.74',observed:def.name.endsWith('.exe')?'2.9.50 · passend für den Test':'2.9.50 · andere Oberfläche',patch:'Passt zu v1.0.1',original:'Original 2.8.42',prev:'Ältere Mod-Datei · '+def.prev[sha],unknown:'Unbekannter Dateistand'}[state];
+  const label={original74:'Original 2.9.74',test74:'v1.1.0 oder Test 2',test:'Passt zu v1.1.0-test',testUI:'Bekannte Oberfläche für 2.9.50 und 2.9.74',observed:def.name.endsWith('.exe')?'2.9.50 · passend für den Test':'2.9.50 · andere Oberfläche',patch:'Passt zu v1.0.1',original:'Original 2.8.42',prev:'Ältere Mod-Datei · '+def.prev[sha],unknown:'Unbekannter Dateistand'}[state];
   return {state,sha,version,label,bytes:bytes.length};
 }
 function conclusion(results){
@@ -403,13 +403,13 @@ function conclusion(results){
   if(core.some(f=>!f))return 'Wähle für den Vergleich beide EXE-Dateien und scripts.js aus. Die DLLs sind optional. Du kannst die Dateien nacheinander hinzufügen.';
   if(core.every(f=>f.state==='test74')){
     const dlls=[results['playlistresume32.dll'],results['playlistresume64.dll']];
-    if(dlls.every(f=>f?.state==='test74'))return 'Alle fünf Dateien passen zu v1.1.0-test.2 für Wallpaper Engine 2.9.74. Der Installer prüft zusätzlich die Installationsinfo.';
-    if(dlls.some(f=>f && f.state!=='test74'))return 'Mindestens eine DLL passt nicht zu v1.1.0-test.2. Prüfe den Status im Testinstaller für 2.9.74.';
-    return 'Die EXE-Dateien und die Oberfläche passen zu v1.1.0-test.2. Für den vollständigen Abgleich fehlen noch DLLs.';
+    if(dlls.every(f=>f?.state==='test74'))return 'Alle fünf Dateien passen zu v1.1.0 für Wallpaper Engine 2.9.74. Der Installer unterscheidet Test 2 und v1.1.0 anhand der Installationsinfo.';
+    if(dlls.some(f=>f && f.state!=='test74'))return 'Mindestens eine DLL passt nicht zu v1.1.0. Prüfe den Status im Installer für 2.9.74.';
+    return 'Die EXE-Dateien und die Oberfläche passen zu v1.1.0. Für den vollständigen Abgleich fehlen noch DLLs.';
   }
   if(core[0].state==='original74' && core[1].state==='original74'){
-    if(core[2].state==='testUI')return 'Die drei Ausgangsdateien passen zum Testinstaller v1.1.0-test.2 für Wallpaper Engine 2.9.74.';
-    if(['test','test74'].includes(core[2].state))return 'Die EXE-Dateien von 2.9.74 sind ungepatcht. Der Button ist noch da, aber PlaylistResume wird nicht geladen. Beende Wallpaper Engine und wähle im Installer v1.1.0-test.2 die gewünschte Sprache und dann „Installieren“.';
+    if(core[2].state==='testUI')return 'Die drei Ausgangsdateien passen zum Installer v1.1.0 für Wallpaper Engine 2.9.74.';
+    if(['test','test74'].includes(core[2].state))return 'Die EXE-Dateien von 2.9.74 sind ungepatcht. Der Button ist noch da, aber PlaylistResume wird nicht geladen. Beende Wallpaper Engine und wähle im Installer v1.1.0 die gewünschte Sprache und dann „Installieren“.';
     return 'Die EXE-Dateien passen zu 2.9.74, die scripts.js weicht ab. Die Installation bleibt gesperrt.';
   }
   if(all.some(f=>['original74','test74'].includes(f.state)))return 'Unterschiedliche Dateistände erkannt. Prüfe die Dateien im Installer für 2.9.74.';
@@ -548,7 +548,7 @@ function tab(diag){
 $('modeDemo').onclick=()=>tab(false);$('modeDiag').onclick=()=>tab(true);
 let results={},busy=false;
 function refresh(){
-  $('rows').replaceChildren();const report=['PlaylistResume · v1.0.1 für 2.8.42 · v1.1.0-test für 2.9.50 · v1.1.0-test.2 für 2.9.74'];
+  $('rows').replaceChildren();const report=['PlaylistResume · v1.0.1 für 2.8.42 · v1.1.0-test für 2.9.50 · v1.1.0 für 2.9.74'];
   for(const [key,def] of Object.entries(catalog)){
     const row=document.createElement('div'),name=document.createElement('code'),label=document.createElement('div');
     const info=results[key];
